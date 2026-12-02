@@ -1669,7 +1669,7 @@
     drawRadar(st, m.color);
     document.querySelectorAll('#cs-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === csTab));
     $('cs-tabs').querySelector('[data-t=skins]').style.display = (typeof SKINS !== 'undefined' && SKINS[n]) ? '' : 'none';
-    const body = $('cs-body');
+    const body = $('cs-body'); body.classList.remove('wardrobe');
     if (csTab === 'sum') {
       body.innerHTML = '<div class="cs-box"><small>Passive</small><h4>' + (sk.passive ? sk.passive.name : 'None yet') + '</h4><p>' + (sk.passive ? sk.passive.desc : 'This character has no passive yet.') + '</p></div>'
         + '<div class="cs-box"><small>Ultimate (R key)</small><h4>' + (sk.skill3 ? sk.skill3.name : '-') + '</h4><p>' + (sk.skill3 ? sk.skill3.desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) : '') + '</p></div>'
@@ -1681,7 +1681,15 @@
       body.innerHTML = '<div class="cs-box cs-wide">' + STAT_NAMES.map(([k, l]) => '<div class="cs-stat"><span>' + l + '</span><b>' + st[k] + '</b><div><i style="width:' + Math.min(100, st[k] / 1.5) + '%;background:' + (st[k] >= 85 ? '#7bff8a' : st[k] >= 65 ? '#ffd23f' : '#ff8a5c') + '"></i></div></div>').join('')
         + '<div class="cs-stat"><span>Total</span><b>' + tot + '</b><div></div></div></div>';
     } else {
-      body.innerHTML = '<div class="cs-box cs-wide" id="cs-skins"></div>'; const row = $('skinrow'); $('cs-skins').appendChild(row); row.style.display = 'flex'; drawSkinPicker(n);
+      const A = ALL_SETS(), list = (typeof SKINS !== 'undefined' && SKINS[n]) || [];
+      body.classList.add('wardrobe');
+      body.innerHTML = list.map(sk => { const own = ownsSkin(n, sk), on = skinOf(n).id === sk.id, set = A[n + '__' + sk.id] || A[n] || PLACEHOLDER_SPRITES;
+        return '<div class="wd' + (on ? ' on' : '') + (own ? '' : ' lk') + '" style="--rc:' + RARCOL[sk.rarity] + '"><div class="wdp" style="background-image:url(' + set.idle + ');background-size:' + (ANIM.idle.n * 300) + 'px 105px;background-position:-75px -4px"></div>'
+          + '<b>' + sk.name + '</b><small>' + sk.rarity + '</small>'
+          + (on ? '<button disabled>Equipped</button>' : own ? '<button data-eq="' + sk.id + '">Equip</button>' : '<button data-buy="' + sk.id + '">' + sk.price + ' Shards</button>' + (sk.goal ? '<em>or: ' + sk.goal + '</em>' : '')) + '</div>'; }).join('') || '<div class="cs-box cs-wide"><p>No skins for this character yet.</p></div>';
+      body.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { meta.skinSel = meta.skinSel || {}; meta.skinSel[n] = b.dataset.eq; writeMeta(); drawCsel(); drawHome(); });
+      body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const sk = list.find(x => x.id === b.dataset.buy);
+        if (meta.shards < sk.price) { b.textContent = 'Need ' + sk.price + ' Shards'; return; } meta.shards -= sk.price; (meta.skins[n] = meta.skins[n] || []).push(sk.id); writeMeta(); drawCsel(); drawHome(); });
     }
     // roster grid
     const list = ROSTER.filter(x => csFilter === 'all' || ownedList.includes(x));
@@ -2163,7 +2171,7 @@
   ];
   const held_ = {}; // id -> count
   const itemById = id => ITEMS.find(i => i.id === id);
-  const itemPool = () => ITEMS.filter(i => (!i.lab || meta.unlockedItems.includes(i.id)) && (held_[i.id] || 0) < i.max);
+  const itemPool = () => ITEMS.filter(i => (!i.lab || meta.unlockedItems.includes(i.id)) && (held_[i.id] || 0) < i.max && !(meta.archive || []).includes(i.id)); // Archive: blocked items never show up
   function rollItem(exclude = []) {
     const pool = itemPool().filter(i => !exclude.includes(i));
     if (!pool.length) return null;
@@ -2375,7 +2383,21 @@
     const t = ' · +' + earned + ' Shards (' + meta.shards + ' total)';
     if (won) $('winstats').textContent += t; else $('stats').textContent += t;
   }
+  // Archive: block items you don't want in chests or the merchant. 1 slot to start, buy more with Shards (max 5).
+  const archiveSlotCost = () => 250 * (meta.archiveSlots || 1);
+  function drawArchive() {
+    meta.archive = meta.archive || []; meta.archiveSlots = meta.archiveSlots || 1;
+    const avail = ITEMS.filter(i => !i.lab || meta.unlockedItems.includes(i.id));
+    $('labarch').innerHTML = '<div class="pr"><span><b>Slots used: ' + meta.archive.length + ' / ' + meta.archiveSlots + '</b><small>Blocked items never show up in chests or at the merchant.</small></span>'
+      + (meta.archiveSlots < 5 ? '<button class="kb" id="archbuy">+1 slot: ' + archiveSlotCost() + ' Shards</button>' : '<span>Max</span>') + '</div>'
+      + avail.map(i => { const on = meta.archive.includes(i.id); return '<div class="pr"><span><b style="color:' + ['#cfc8ff', '#5ccf5a', '#3a8ee6', '#b46bff', '#f39c12'][i.r] + '">' + i.name + '</b><small>' + i.desc + '</small></span><button class="kb' + (on ? ' arch' : '') + '" data-ar="' + i.id + '">' + (on ? 'Blocked' : 'Block') + '</button></div>'; }).join('');
+    const buy = $('archbuy'); if (buy) buy.onclick = () => { if (meta.shards < archiveSlotCost()) return toast('Not enough Shards'); meta.shards -= archiveSlotCost(); meta.archiveSlots++; writeMeta(); drawLab(); };
+    $('labarch').querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { const id = b.dataset.ar, k = meta.archive.indexOf(id);
+      if (k >= 0) meta.archive.splice(k, 1); else if (meta.archive.length < meta.archiveSlots) meta.archive.push(id); else return toast('Archive full: buy another slot or unblock an item');
+      writeMeta(); drawArchive(); });
+  }
   function drawLab() {
+    try { drawArchive(); } catch (e) {}
     $('labshards').textContent = meta.shards + ' Shards';
     $('labups').innerHTML = LAB.map(u => { const l = meta.lab[u.id] || 0, maxed = l >= u.max;
       return '<div class="pr"><span><b>' + u.name + '</b> <small>' + u.desc + '</small></span><span>Lv ' + l + '/' + u.max + ' <button class="kb" data-u="' + u.id + '"' + (maxed ? ' disabled' : '') + '>' + (maxed ? 'Max' : u.cost(l) + ' Shards') + '</button></span></div>'; }).join('');

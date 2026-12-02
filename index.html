@@ -163,7 +163,7 @@ body.th-neutral .cut,body.th-neutral .sl{clip-path:none!important;border-radius:
 #supports .supc small{color:var(--mu);font-size:11px}#supports .supc.emp{opacity:.55}#supports:first-child{margin-top:14px}
 #supports{margin-top:14px}
 .kb[disabled]{opacity:.5;cursor:default}
-#labups,#labitems,#labach{max-height:55vh}
+#labups,#labach{max-height:55vh}#labitems{max-height:26vh}#labarch{max-height:24vh;overflow:auto}#labarch .kb.arch{background:#8a2a3a}
 #skinrow .pbt{font-size:12px;padding:4px 10px}#skinrow .pbt[disabled]{opacity:.45}#diffs .pbt{font-size:13px;padding:6px 14px}#diffs .pbt[disabled]{opacity:.45;cursor:default}
 #maps .pbt{font-size:13px;padding:6px 14px}#maps .pbt[disabled]{opacity:.45;cursor:default}
 
@@ -310,6 +310,11 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 .fgo{display:flex;flex-direction:column;gap:8px;margin-top:14px}.fgo button{text-align:left}.fgo small{display:block;font-weight:normal;color:#cfe8ff;margin-top:3px}.fgo .fuse{background:linear-gradient(100deg,#6a5cff,#2fd6ff)}.nofuse{color:#ffb3c7!important}
 .fgx{margin-top:14px;background:#3a2a4a!important}
 #riftchip{margin:0 0 6px 4px;display:inline-block;background:rgba(40,20,80,.88);border:1.5px solid #c99bff;border-radius:10px;padding:4px 10px;color:#e8d8ff;font:bold 13px var(--hud-font)}#riftchip span{background:#c99bff;color:#1a0f33;border-radius:5px;padding:0 6px;margin-left:4px}
+
+#cs-body.wardrobe{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.wd{background:#24203f;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid transparent}.wd.on{border-color:var(--rc);box-shadow:0 0 12px var(--rc)}
+.wdp{width:150px;height:100px;background-repeat:no-repeat;background-position:0 0;image-rendering:pixelated;background-color:#191630;border-radius:10px}.wd.lk .wdp{filter:grayscale(.6) brightness(.7)}
+.wd b{font-size:15px}.wd small{color:var(--rc);font-weight:bold}.wd button{margin-top:4px;border:0;border-radius:10px;padding:7px 14px;font:bold 13px 'Trebuchet MS',sans-serif;color:#fff;background:#7b2ff2;cursor:pointer}.wd button:disabled{background:#3a3470;cursor:default}.wd em{font-size:11px;color:#cfc8ff;text-align:center}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -376,7 +381,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
  <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>
   <div id="cs-sprite"><div id="cs-ped"></div><div id="cs-char"></div></div><div id="cs-radar"><canvas id="cs-rc" width="300" height="250"></canvas></div></div>
-  <div id="cs-tabs"><button data-t="sum" class="on">Summary</button><button data-t="moves">Moves</button><button data-t="stats">Stats</button><button data-t="skins">Skins</button></div>
+  <div id="cs-tabs"><button data-t="sum" class="on">Summary</button><button data-t="moves">Moves</button><button data-t="stats">Stats</button><button data-t="skins">Wardrobe</button></div>
   <div id="cs-body"></div><div id="cs-foot"><button id="cs-go" class="bigbtn">Choose! <kbd>Enter</kbd></button></div></div>
  <div id="cs-list"><div id="cs-filt"><button data-f="all" class="on">All</button><button data-f="own">Owned</button><button id="cs-rand">&#10227; Random</button></div><div id="cs-grid"></div><div id="cs-prog">PROGRESS<div><i></i></div><b></b></div><div id="cs-tip"></div></div></div>
 <div id="msel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Choose map</span></div><div id="ms-tabs"></div>
@@ -442,7 +447,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 <div id="itemscreen" class="ovl"><div class="sbox pn cut"><div class="pch" style="background:#5c4518"><span id="itemtitle"></span><small id="itemluna"></small></div><div id="itemcards"></div><button id="itemskip" class="sl pbt">Skip</button></div></div>
 <div id="bag" class="ovl"><div class="sbox pn cut"><h2>Bag</h2><div id="baglist" class="pcb"></div><button id="bagclose" class="sl pbt go">Close</button></div></div>
 <div id="lab" class="ovl" style="z-index:30"><div class="sbox pn cut" style="width:min(1000px,94vw)"><h2>Lab <small id="labshards" style="float:right;font-size:16px"></small></h2>
- <div class="scols" style="grid-template-columns:1fr 1fr 1fr"><div><div class="pch" style="background:#3c2a4e">Permanent upgrades</div><div id="labups" class="pcb"></div></div><div><div class="pch" style="background:#24435e">Achievements</div><div id="labach" class="pcb"></div><div class="pch" style="background:#6a2a3a;margin-top:8px">Skins</div><div id="labskins" class="pcb"></div></div><div><div class="pch" style="background:#5c4518">Unlock items</div><div id="labitems" class="pcb"></div><small>Unlocked items start showing up in chests and at the merchant.</small></div></div>
+ <div class="scols" style="grid-template-columns:1fr 1fr 1fr"><div><div class="pch" style="background:#3c2a4e">Permanent upgrades</div><div id="labups" class="pcb"></div></div><div><div class="pch" style="background:#24435e">Achievements</div><div id="labach" class="pcb"></div><div class="pch" style="background:#6a2a3a;margin-top:8px">Skins</div><div id="labskins" class="pcb"></div></div><div><div class="pch" style="background:#5c4518">Unlock items</div><div id="labitems" class="pcb"></div><small>Unlocked items start showing up in chests and at the merchant.</small><div class="pch" style="background:#2a4a5e;margin-top:8px">Archive</div><div id="labarch" class="pcb"></div></div></div>
  <button id="labclose" class="sl pbt go">Done</button></div></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;z-index:40"></div>
 <div id="aimui" style="display:none;position:fixed;inset:0;pointer-events:none;z-index:15;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 18%,rgba(0,0,0,.62) 60%)">
