@@ -171,7 +171,8 @@ body.th-neutral .cut,body.th-neutral .sl{clip-path:none!important;border-radius:
 #home{position:fixed;inset:0;z-index:12;font-family:'Trebuchet MS',Verdana,sans-serif;color:#fff;pointer-events:none;background:radial-gradient(ellipse at 50% 120%,rgba(20,10,40,0) 40%,rgba(20,10,40,.55) 100%)}
 #home>*{pointer-events:auto}
 #hlogo{position:absolute;left:3vw;top:3vh;font-weight:900;font-size:clamp(34px,5.4vw,84px);letter-spacing:-1px;line-height:1;transform:rotate(-3deg);text-shadow:0 5px 0 #1a1036,0 0 18px rgba(140,80,255,.6);-webkit-text-stroke:3px #1a1036;paint-order:stroke fill}
-#hlogo .lg1{color:#fff}#hlogo .lg2{color:#a35cff;font-size:1.18em}
+#hlogo .lg1{color:#fff}#huser small{font-weight:normal;color:#9fd3ff;font-size:.8em}
+#hlogo .lg2{color:#a35cff;font-size:1.18em}
 #hlogo .orb{position:absolute;left:-2%;top:18%;width:104%;height:70%;border:5px solid #4fb6ff;border-radius:50%;transform:rotate(-8deg);opacity:.7;z-index:-1}
 #htop{position:absolute;right:1.5vw;top:2vh;display:flex;gap:8px;align-items:center}
 .hbar{display:flex;align-items:center;gap:10px;background:rgba(18,14,44,.92);border:2px solid #2d2560;border-radius:30px;padding:5px 18px 5px 5px;font-size:18px}
@@ -336,7 +337,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 </defs></svg>
  <div id="hlogo"><span class="lg1">Ne</span><span class="lg2">X</span><span class="lg1">verse</span><i class="orb"></i></div>
  <div id="htop">
-  <div class="hbar"><img id="havatar"><b>Guest</b><span class="hsep"></span><svg class="si ic"><use href="#i-gem"/></svg><b id="hshards">0</b><span class="hsep"></span><svg class="si ic"><use href="#i-coin"/></svg><b id="hgold">0</b></div>
+  <div class="hbar"><img id="havatar"><b id="huser">Guest</b><span class="hsep"></span><svg class="si ic"><use href="#i-gem"/></svg><b id="hshards">0</b><span class="hsep"></span><svg class="si ic"><use href="#i-coin"/></svg><b id="hgold">0</b></div>
   <button class="hsq" id="hmail" title="Mail"><svg class="si "><use href="#i-mail"/></svg><em>3</em></button><button class="hsq" id="hcomm" title="Community"><svg class="si "><use href="#i-chat"/></svg></button>
  </div>
  <div id="hleft">
@@ -446,6 +447,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 <script src="src/guardian_art.js"></script>
 <script src="src/placeholder_sprites.js"></script>
 <script src="src/terrain_assets.js"></script>
+<script src="src/account.js"></script>
 <script src="src/game.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>

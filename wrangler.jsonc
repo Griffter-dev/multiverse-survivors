@@ -1,6 +1,9 @@
 {
-  // Cloudflare: serve this folder as a static site (the game).
+  // Cloudflare: serve this folder as the game website, and run worker.js for the account API (/api/...).
   "name": "multiverse-survivors",
+  "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." }
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+  // Account storage: once the SAVES namespace exists, its id is added here as
+  // "kv_namespaces": [{ "binding": "SAVES", "id": "..." }]
 }

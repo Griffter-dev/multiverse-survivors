@@ -1511,6 +1511,7 @@
   $('hmail').onclick = () => htoast('Mail is coming soon'); $('hcomm').onclick = () => htoast('Community links are coming soon');
   $('menu').style.display = 'none';
   // build the first map's world now so it shows behind the menu
+  setTimeout(() => { try { drawHome(); } catch (e) {} }, 0); // redraw once saved data has loaded (Shards counter)
   setTimeout(() => { try { if (!inGame) applyZone(); } catch (e) { console.error('Map build failed', e); } }, 0); // after all setup code has run
   drawHome();
   $('devunlock').onclick = () => { save.unlocked = ROSTER.slice(); writeSave(); meta.mapsUnlocked = MAPS.length - 1; writeMeta(); drawMaps(); refreshQuest(); drawMenu(); };
