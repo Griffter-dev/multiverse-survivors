@@ -165,6 +165,13 @@
   for (const k of Object.keys(EANIM)) {
     const t = loader.load(ENEMY_SPRITES[k]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; etex[k] = t;
   }
+  // Per-species enemy art (ENEMY_ART from enemy_art.js); species without art use the tinted placeholder.
+  const spTex = {};
+  function speciesTex(id) {
+    if (typeof ENEMY_ART === 'undefined' || !ENEMY_ART[id]) return null;
+    if (!spTex[id]) { spTex[id] = {}; for (const k of Object.keys(EANIM)) { const t = loader.load(ENEMY_ART[id][k]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; spTex[id][k] = t; } }
+    return spTex[id];
+  }
   const BEPX = 6.2 / 290; // boss ~6 units tall
   const BANIM = { idle: { n: 4, fps: 5, loop: true }, walk: { n: 6, fps: 7, loop: true }, windup: { n: 4, fps: 4, loop: false },
     strike: { n: 4, fps: 11, loop: false }, slamwind: { n: 4, fps: 4, loop: false }, slam: { n: 5, fps: 10, loop: false },
@@ -267,7 +274,9 @@
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
     { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
-    if (!opts.boss) { const sp = opts.species || speciesOf(MAP, e.type); if (sp) { e.species = sp; e.type = sp.type; pm.userData.base = sp.tint.slice(); pm.color.setRGB(sp.tint[0], sp.tint[1], sp.tint[2]); } }
+    if (!opts.boss) { const sp = opts.species || speciesOf(MAP, e.type); if (sp) { e.species = sp; e.type = sp.type; const st = speciesTex(sp.id);
+      if (st) { for (const k of Object.keys(EANIM)) { const t = st[k].clone(); t.needsUpdate = true; texs[k] = t; } pm.userData.base = [1, 1, 1]; pm.color.setRGB(1, 1, 1); }
+      else { pm.userData.base = sp.tint.slice(); pm.color.setRGB(sp.tint[0], sp.tint[1], sp.tint[2]); } } }
     bar.insertAdjacentHTML('beforeend', '<s style="background:' + TYPE_COLORS[e.type] + '">' + e.type + '</s>');
     if (opts.boss) {
       e.boss = true; e.maxHp = e.hp = Math.round(1800 * DIFFS[diff].hp * (1 + 0.15 * S.dmg)); e.baseScale = 1;
