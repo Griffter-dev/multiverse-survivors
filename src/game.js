@@ -174,6 +174,20 @@
     const t = loader.load(BOSS_SPRITES[k]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; btex[k] = t;
   }
   const corpses = [];
+
+  // ---------- Types (elemental chart) ----------
+  // Strong hit = x1.5, resisted hit (target's type beats the attack's type) = x0.67. Enemies have types too, so some
+  // characters fit some maps better.
+  const TYPE_COLORS = { Water: '#3fa0e8', Fire: '#ff7a30', Nature: '#5ccf5a', Storm: '#f5d23f', Ice: '#8fe3ff', Metal: '#a8b0bc', Shadow: '#7a5aa8', Star: '#ffcf4a', Mind: '#ff6fb0', Normal: '#c8c0a8' };
+  const TYPE_STRONG = { Water: ['Fire', 'Metal'], Fire: ['Nature', 'Ice', 'Metal'], Nature: ['Water', 'Storm'], Storm: ['Water', 'Metal'], Ice: ['Nature', 'Storm'],
+    Metal: ['Ice', 'Star'], Shadow: ['Mind', 'Normal'], Star: ['Shadow', 'Storm'], Mind: ['Nature', 'Storm'], Normal: [] };
+  const typeMul = (att, def) => !att || !def ? 1 : (TYPE_STRONG[att] || []).includes(def) ? 1.5 : (TYPE_STRONG[def] || []).includes(att) ? 0.67 : 1;
+  // Enemy types per map: one pair per zone (main type first) and the shrine boss's type.
+  const MAP_TYPES = { desert: { zones: [['Fire', 'Normal'], ['Fire', 'Metal'], ['Metal', 'Shadow']], boss: 'Metal' },
+    ocean: { zones: [['Water', 'Nature'], ['Water', 'Ice'], ['Storm', 'Water']], boss: 'Storm' },
+    city: { zones: [['Shadow', 'Normal'], ['Metal', 'Shadow'], ['Shadow', 'Mind']], boss: 'Shadow' } };
+  const zoneTypes = (m, z) => { const t = MAP_TYPES[m.id] || MAP_TYPES.desert; return t.zones[Math.min(z, t.zones.length - 1)]; };
+  const charType = n => { const t = (CHAR_META[n] || {}).tag; return TYPE_COLORS[t] ? t : 'Normal'; };
   const S = { dmg: 1, atkSpd: 1, move: 1, pickup: 1, lv: {}, crit: 0.03, critDmg: 1.5, armor: 0, regen: 0, thorns: 0, lunaMul: 1, xpMul: 1, revive: 0, luck: 0, supSlots: 2, supPower: 1, moveSlots: 3 };
   function spawnEnemy(x, z, opts = {}) {
     const g = new THREE.Group();
@@ -195,6 +209,8 @@
     const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60));
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
+    { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
+    bar.insertAdjacentHTML('beforeend', '<s style="background:' + TYPE_COLORS[e.type] + '">' + e.type + '</s>');
     if (opts.boss) {
       e.boss = true; e.maxHp = e.hp = Math.round(1800 * DIFFS[diff].hp * (1 + 0.15 * S.dmg)); e.baseScale = 1;
       e.reach = 4.2; e.dmg = 22; e.windup = 1.3; e.speed = 2.0; e.onDeath = opts.onDeath;
@@ -249,17 +265,19 @@
   function addSanity(n) { player.sanity = Math.max(-45, Math.min(45, player.sanity + n)); }
 
   // ---------- Combat ----------
-  function damageEnemy(e, dmg) {
+  function damageEnemy(e, dmg, srcType) {
     if (e.dead) return;
     const mult = e.stagger > 0 ? 2 : 1;
-    const crit = Math.random() < S.crit;
-    const total = Math.round(dmg * mult * (1 + player.sanity / 100) * (crit ? S.critDmg : 1));
-    return hurtEnemy(e, total, crit ? '#ffd23f' : mult > 1 ? '#ff5e5e' : '#fff');
+    // Crit over 100% turns the extra into mega crit chance (x1.5 more on top of a crit)
+    const crit = Math.random() < S.crit, mega = crit && S.crit > 1 && Math.random() < S.crit - 1;
+    const tm = typeMul(srcType || charType(fighter), e.type);
+    const total = Math.round(dmg * mult * (1 + player.sanity / 100) * (crit ? S.critDmg : 1) * (mega ? 1.5 : 1) * tm);
+    return hurtEnemy(e, total, mega ? '#ff5ce0' : crit ? '#ffd23f' : mult > 1 ? '#ff5e5e' : tm < 1 ? '#9a9a9a' : '#fff', tm);
   }
-  function hurtEnemy(e, total, color) {
+  function hurtEnemy(e, total, color, tm = 1) {
     if (e.dead) return;
     e.hp -= total; e.flash = 0.12; totalDmg += total; player.ult = Math.min(100, player.ult + total / (40 + level * 6));
-    floatNum(e.g.position, total, color); e.hitT = 0.2;
+    floatNum(e.g.position, total, color, tm); e.hitT = 0.2;
     if (e.hp <= 0) {
       if (e.onDeath) e.onDeath();
       onEnemyKilled(e);
@@ -269,9 +287,9 @@
       e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); e.anim = null; e.animT = 0; corpses.push(e);
     }
   }
-  function floatNum(pos, text, color) {
+  function floatNum(pos, text, color, tm = 1) {
     const v = pos.clone(); v.y += 2.8; v.project(camera);
-    const d = document.createElement('div'); d.className = 'num'; d.textContent = text; d.style.color = color;
+    const d = document.createElement('div'); d.className = 'num' + (tm > 1 ? ' sup' : tm < 1 ? ' res' : ''); d.textContent = tm > 1 ? text + ' Super!' : text; d.style.color = tm > 1 ? '#7bff8a' : color;
     d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
     document.body.appendChild(d); setTimeout(() => d.remove(), 800);
   }
@@ -1463,7 +1481,7 @@
     $('cs-count').textContent = ownedList.length + '/' + ROSTER.length + ' owned';
     $('cs-sub').innerHTML = '#' + String(ROSTER.indexOf(n) + 1).padStart(3, '0') + ' &middot; <span class="chip">' + (isPlaceholder(n) ? 'Placeholder' : 'Original') + '</span>';
     $('cs-name').textContent = n;
-    $('cs-tags').innerHTML = '<span class="chip" style="background:rgba(0,0,0,.25)">' + m.tag + '</span>';
+    $('cs-tags').innerHTML = '<span class="chip" style="background:' + TYPE_COLORS[charType(n)] + ';color:#111">' + charType(n) + '</span>' + (charType(n) !== 'Normal' ? '<span class="chip" style="background:rgba(0,0,0,.25)">Strong vs ' + (TYPE_STRONG[charType(n)].join(', ') || '-') + '</span>' : '');
     // Maturity: like PokeBonk, characters without forms still grow a step at Lv24 and Lv44 (+12% damage and HP)
     const p = portraitOf(n);
     $('cs-evol').textContent = 'Grows during a run (Maturity)';
@@ -1542,11 +1560,12 @@
     document.querySelectorAll('.mst').forEach(d => d.onclick = () => { const i = +d.dataset.i; if (i <= meta.mapsUnlocked && i !== mapIdx) previewMap(i); });
     $('ms-name').textContent = MAP.name; $('ms-pmap').textContent = MAP.name;
     $('ms-tags').innerHTML = (MAP_TAGS[MAP.id] || []).map(([t, c]) => '<span class="chip" style="background:' + c + '">' + t + '</span>').join('');
-    $('ms-yimg').src = portraitOf(chosen); $('ms-yimg').style.setProperty('--cc', m.color); $('ms-yname').textContent = chosen; $('ms-ytag').textContent = m.tag; $('ms-ytag').style.background = m.color;
+    $('ms-yimg').src = portraitOf(chosen); $('ms-yimg').style.setProperty('--cc', m.color); $('ms-yname').textContent = chosen; $('ms-ytag').textContent = charType(chosen); $('ms-ytag').style.background = TYPE_COLORS[charType(chosen)]; $('ms-ytag').style.color = '#111';
     const icon = (src, n, fw, fh, ox, oy) => 'background-image:url(' + src + ');background-size:' + (n * fw) + 'px ' + fh + 'px;background-position:' + ox + 'px ' + oy + 'px';
     const zs = MAP.zones.filter(z => !z.shrine), shrine = MAP.zones.find(z => z.shrine);
-    $('ms-zones').innerHTML = zs.map((z, k) => '<div class="msz"><small>ZONE ' + (k + 1) + ' &middot; ' + z.name + '</small><div><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + '"></span><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + ';filter:hue-rotate(' + (k * 60 + 40) + 'deg)"></span></div></div><i>&rsaquo;</i>').join('')
-      + '<div class="msz shrine"><small>' + (shrine ? shrine.name.toUpperCase() : 'SHRINE') + ' &middot; ' + MAP.boss + '</small><div><span style="' + icon(BOSS_SPRITES.idle, BANIM.idle.n, 80, 63, -18, -14) + '"></span></div></div>';
+    const tchip = t => '<em class="tch" style="background:' + TYPE_COLORS[t] + '">' + t + '</em>';
+    $('ms-zones').innerHTML = zs.map((z, k) => '<div class="msz"><small>ZONE ' + (k + 1) + ' &middot; ' + z.name + '</small><p>' + zoneTypes(MAP, k).map(tchip).join('') + '</p><div><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + '"></span><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + ';filter:hue-rotate(' + (k * 60 + 40) + 'deg)"></span></div></div><i>&rsaquo;</i>').join('')
+      + '<div class="msz shrine"><small>' + (shrine ? shrine.name.toUpperCase() : 'SHRINE') + ' &middot; ' + MAP.boss + '</small><p>' + tchip((MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss) + '</p><div><span style="' + icon(BOSS_SPRITES.idle, BANIM.idle.n, 80, 63, -18, -14) + '"></span></div></div>';
     document.querySelectorAll('#ms-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === runMode));
     $('ms-diffs').innerHTML = DIFFS.map((d, i) => { const lock = i > meta.diffUnlocked; return '<button data-d="' + i + '"' + (i === diff ? ' class="on"' : '') + (lock ? ' disabled' : '') + '><span>' + (lock ? '&#128274; ' : '') + d.name + '</span><small>x' + d.shards + ' Shards' + (i ? ' &middot; enemies +' + Math.round((d.hp - 1) * 100) + '% HP' : '') + '</small></button>'; }).join('');
     document.querySelectorAll('#ms-diffs button').forEach(b => b.onclick = () => { diff = +b.dataset.d; drawDiffs(); drawMsel(); });
@@ -2004,7 +2023,7 @@
     draw(); $('itemscreen').style.display = 'flex';
   }
   let chestsOpened = 0;
-  const chestCost = () => 15 + chestsOpened * 12;
+  const chestCost = () => Math.round((15 + chestsOpened * 12) * Math.max(0.5, 1 - S.luck / 200)); // Luck makes chests cheaper (down to half price)
   function openChest() {
     const a = rollItem(), b = rollItem([a]), c = rollItem([a, b]);
     const offers = [a, b, c].filter(Boolean).map(it => ({ it }));
@@ -2034,7 +2053,7 @@
   function onEnemyKilled(e) {
     if (e.elite && !firstEliteDropped) { firstEliteDropped = true; spawnEventNear('chest', 1.5, { free: true }); popup('The elite dropped a chest!', '#f5d76e'); }
     if (e.alpha) {
-      const ev = makeEvent('capture', e.g.position.x, e.g.position.z, null); ev.life = 12; ev.passive = e.alphaPassive; ev.alphaName = e.alphaName;
+      const ev = makeEvent('capture', e.g.position.x, e.g.position.z, null); ev.life = 12; ev.passive = e.alphaPassive; ev.alphaName = e.alphaName; ev.etype = e.type;
       ev.label.innerHTML = 'Capture Alpha<br><small></small>';
     }
   }
@@ -2055,7 +2074,7 @@
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(256 * EPX * 0.8, 128 * EPX * 0.8), pm); mesh.position.y = 128 * EPX * 0.4;
     const g = new THREE.Group(); g.add(mesh); g.position.set(ev.grp.position.x, 0, ev.grp.position.z); scene.add(g);
     const texs = {}; for (const k of ['idle', 'run']) { const tx = etex[k].clone(); tx.needsUpdate = true; texs[k] = tx; }
-    const sup = { name: ev.alphaName, passive: ev.passive, g, pm, texs, cd: 0, animT: 0, slot: supports.length };
+    const sup = { name: ev.alphaName, type: ev.etype || 'Normal', passive: ev.passive, g, pm, texs, cd: 0, animT: 0, slot: supports.length };
     ev.passive.fx(S.supPower); supports.push(sup);
     popup(sup.name + ' joined you!', '#ffd23f'); renderSupports();
   }
@@ -2082,7 +2101,7 @@
       s.g.rotation.y = camYaw;
       s.cd -= dt;
       if (tgt && s.cd <= 0 && Math.hypot(tgt.e.g.position.x - s.g.position.x, tgt.e.g.position.z - s.g.position.z) < 2.4) {
-        s.cd = 1.1; hurtEnemy(tgt.e, Math.round((8 + level * 1.5) * S.supPower), '#ffd23f'); spawnFx('impact', tgt.e.g.position.x, tgt.e.g.position.z, 2, false, 1);
+        s.cd = 1.1; { const tm = typeMul(s.type, tgt.e.type); hurtEnemy(tgt.e, Math.round((8 + level * 1.5) * S.supPower * tm), '#ffd23f', tm); } spawnFx('impact', tgt.e.g.position.x, tgt.e.g.position.z, 2, false, 1);
       }
       s.animT += dt; const a = EANIM[moving ? 'run' : 'idle'], tx = s.texs[moving ? 'run' : 'idle'];
       if (s.pm.map !== tx) { s.pm.map = tx; s.pm.needsUpdate = true; }
