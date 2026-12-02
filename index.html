@@ -303,6 +303,12 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 @keyframes hpulse{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.15);opacity:0}}
 #hname{background:linear-gradient(180deg,#221d48,#16132e);border:1.5px solid #4a42a0}
 #hlogo .lg2{background:linear-gradient(180deg,#ff7ad9,#b46bff 45%,#4fd0ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 0 2px #1a1036) drop-shadow(0 4px 0 #1a1036) drop-shadow(0 0 14px rgba(180,100,255,.7))}
+
+#forge{z-index:30}#forgebox{width:min(520px,92vw);background:linear-gradient(180deg,#1c2a4a,#121a30);border:2px solid #5fd8ff;border-radius:18px;padding:20px 22px;box-shadow:0 0 30px rgba(95,216,255,.35);font-family:'Trebuchet MS',sans-serif;color:#fff}
+#forgebox h2{margin:0;color:#9fe8ff}#forgebox p{color:#cfe8ff;margin:6px 0 12px}.fgl{display:flex;flex-wrap:wrap;gap:8px}
+#forgebox button{border:0;border-radius:12px;padding:10px 14px;font:bold 15px 'Trebuchet MS',sans-serif;color:#fff;background:#2a3a66;cursor:pointer}#forgebox .fgl button.on{background:#5fd8ff;color:#0c1a2e}
+.fgo{display:flex;flex-direction:column;gap:8px;margin-top:14px}.fgo button{text-align:left}.fgo small{display:block;font-weight:normal;color:#cfe8ff;margin-top:3px}.fgo .fuse{background:linear-gradient(100deg,#6a5cff,#2fd6ff)}.nofuse{color:#ffb3c7!important}
+.fgx{margin-top:14px;background:#3a2a4a!important}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#141019">
@@ -359,6 +365,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  </div>
  <div id="htoast"></div>
 </div>
+<div id="forge" class="ovl"><div id="forgebox"></div></div>
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
  <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>
   <div id="cs-sprite"><div id="cs-ped"></div><div id="cs-char"></div></div><div id="cs-radar"><canvas id="cs-rc" width="300" height="250"></canvas></div></div>

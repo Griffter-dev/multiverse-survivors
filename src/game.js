@@ -346,6 +346,7 @@
   }
   function hurtEnemy(e, total, color, tm = 1) {
     if (e.dead) return;
+    if (castMul !== 1) total = Math.round(total * castMul); // fused / bonded moves
     if (hasSt(e, 'curse')) total = Math.round(total * 1.25);
     if (hasSt(e, 'sleep')) e.st.sleep = 0; // any hit wakes a sleeping enemy
     e.hp -= total; e.flash = 0.12; totalDmg += total; player.ult = Math.min(100, player.ult + total / (40 + level * 6));
@@ -517,7 +518,7 @@
           player.skillT -= dt;
           const sk = player.skill;
           if (sk.dash) player.pos.addScaledVector(player.facing, sk.dash * dt / sk.time);
-          if (!player.skillHit && player.skillT < sk.time * 0.5) { player.skillHit = true; sk.hit(); }
+          if (!player.skillHit && player.skillT < sk.time * 0.5) { player.skillHit = true; const n0 = kEnts.length; castMul = fuseMul(sk.id); sk.hit(); const f = S.fused[sk.id]; if (f) f.partner.hit(); castMul = 1; for (let q = n0; q < kEnts.length; q++) kEnts[q].mul = fuseMul(sk.id); }
           if (player.skillT <= 0) setAnim('idle');
         } else if (player.attackT > 0) {
           player.attackT -= dt;
@@ -715,6 +716,7 @@
     zoneTime += dt;
     const lastZone = inShrine();
     if (mode === 'normal' && !lastZone) {
+      checkForge();
       if (!goldenDone && !MAP.zones[zone].shrine && zoneTime >= goldenT) { goldenDone = true; spawnGolden(); }
       if (!guardian && !portalOpen && zoneTime >= ZONE_TIME) { popup('Time is up: the guardian wakes!', '#ff9b40'); wakeGuardian(); }
       MINIBOSS_AT.forEach((t, i) => { if (zoneTime >= t && zoneTime - dt < t) spawnMiniboss(i ? 'summoner' : 'totem'); });
@@ -811,6 +813,7 @@
     merchant: { name: 'Merchant', color: 0x2ecc71, hint: 'Buy items for Gold. Leaves soon.' },
     capture: { name: 'Capture Alpha', color: 0xffd23f, hint: 'Make it your support for this run.' },
     portal: { name: 'Portal', color: 0xb06cff, hint: 'Enter the next zone.' },
+    forge: { name: 'Nexus Forge', color: 0x5fd8ff, hint: 'Fuse or Bond two Lv 8 moves.' },
     altar: { name: 'Wake the guardian', color: 0xe03030, hint: 'Level up and open chests first.' },
   };
   const events = [];
@@ -846,6 +849,50 @@
     if (ev.quest) advanceQuest(ev.quest);
     else showLevelUp('REWARD');
   }
+
+  // ---------- Nexus Forge (PokeBonk-style move fusion) ----------
+  // Appears once you have two Lv 8 moves (one use per zone). Fuse: a recipe pair becomes one named move that fires
+  // both effects with bonus damage (levels 1-3 from cards). Bond: any pair, +15% damage. Either way a move slot frees up.
+  const FUSIONS = [
+    { a: 'plankton', b: 'schooler', name: 'Krill Tide', desc: 'Plankton cloud and krill swarm in one cast' },
+    { a: 'tooclever', b: 'deepcut', name: 'Clever Cut', desc: 'Dodge everything, then a bleeding Deep Cut' },
+    { a: 'schooler', b: 'deepcut', name: 'Razor School', desc: 'Krill swarm and Deep Cut slashes together' },
+  ];
+  S.fused = {}; S.absorbed = {}; // fused[primaryId] = { partner, name, kind }
+  let forgeZone = -1, castMul = 1;
+  const fuseMul = id => { const f = S.fused[id]; if (!f) return 1; return f.kind === 'bond' ? 1.15 : 1.3 + 0.15 * ((S.lv['fuse_' + id] || 1) - 1); };
+  const forgeable = () => MOVE_KEYS.map(k => SKILLS[k]).filter(sk => sk && !sk.ult && !sk.basic && (S.lv[sk.id] || 0) >= sk.max && !S.absorbed[sk.id] && !S.fused[sk.id]);
+  function checkForge() {
+    if (forgeZone === zone || !inGame) return;
+    if (forgeable().length < 2 || events.some(e => e.type === 'forge')) return;
+    forgeZone = zone; const [x, z] = openSpot(12); makeEvent('forge', x, z, null); popup('A Nexus Forge appeared!', '#9fe8ff');
+  }
+  function openForge(ev) {
+    const list = forgeable(); if (list.length < 2) return popup('Need two Lv 8 moves', '#ff9b8a');
+    paused = true; document.exitPointerLock();
+    let sel = [];
+    const draw = () => {
+      const pair = sel.length === 2 ? FUSIONS.find(f => (f.a === sel[0].id && f.b === sel[1].id) || (f.a === sel[1].id && f.b === sel[0].id)) : null;
+      $('forgebox').innerHTML = '<h2>Nexus Forge</h2><p>Pick two Lv 8 moves.</p><div class="fgl">' + list.map((sk, i) => '<button data-i="' + i + '" class="' + (sel.includes(sk) ? 'on' : '') + '">' + sk.key + ' &middot; ' + sk.name + '</button>').join('') + '</div>'
+        + (sel.length === 2 ? '<div class="fgo">' + (pair ? '<button data-act="fuse" class="fuse"><b>Fuse: ' + pair.name + '</b><small>' + pair.desc + '. +30% damage, levels up to 3. Frees a move slot.</small></button>' : '<p class="nofuse">These two have no fusion recipe.</p>')
+          + '<button data-act="bond"><b>Bond</b><small>Both stay as they are with +15% damage. Frees a move slot.</small></button></div>' : '')
+        + '<button data-act="close" class="fgx">Leave</button>';
+      $('forgebox').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const sk = list[+b.dataset.i]; sel = sel.includes(sk) ? sel.filter(x => x !== sk) : sel.concat(sk).slice(-2); draw(); });
+      $('forgebox').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+        const act = b.dataset.act;
+        if (act !== 'close') {
+          const [p1, p2] = pair && act === 'fuse' ? (sel[0].id === pair.a ? sel : [sel[1], sel[0]]) : sel;
+          S.fused[p1.id] = { partner: p2, name: act === 'fuse' ? pair.name : p1.name + ' + ' + p2.name, kind: act };
+          S.absorbed[p2.id] = true;
+          if (act === 'fuse') { S.lv['fuse_' + p1.id] = 1; UPGRADES.push({ id: 'fuse_' + p1.id, fighter: true, max: 3, name: '★ FUSION · ' + pair.name, desc: pair.desc + ' [' + p1.key + ']', descUp: 'More fusion damage' }); }
+          popup((act === 'fuse' ? 'FUSED: ' + pair.name : 'BONDED') + '! A move slot is free', '#9fe8ff');
+          ev.state = 'done'; scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1);
+        }
+        $('forge').style.display = 'none'; paused = false; clock.getDelta(); down.clear();
+      });
+    };
+    draw(); $('forge').style.display = 'flex';
+  }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
@@ -857,6 +904,7 @@
       return openChest();
     }
     if (ev.type === 'merchant') return openShop(ev);
+    if (ev.type === 'forge') return openForge(ev);
     if (ev.type === 'capture') return captureAlpha(ev);
     if (ev.type === 'altar') return wakeGuardian();
     if (ev.type === 'portal') { if (ev.final) { scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1); portalOpen = false; return winRun(); } return nextZone(); }
@@ -1056,7 +1104,7 @@
   function nearestFrom(x, z, maxD, skip) { let b = null; for (const e of enemies) { if (e.dead || e === skip) continue; const d = Math.hypot(e.g.position.x - x, e.g.position.z - z); if (d <= maxD && (!b || d < b.d)) b = { e, d }; } return b; }
   function heal(n) { if (n <= 0 || player.dead) return; player.hp = Math.min(player.maxHp, player.hp + n); }
   function updateKrill(dt) {
-    for (let i = kEnts.length - 1; i >= 0; i--) if (kEnts[i].update(dt) === false) { kEnts[i].dispose(); kEnts.splice(i, 1); }
+    for (let i = kEnts.length - 1; i >= 0; i--) { castMul = kEnts[i].mul || 1; const keep = kEnts[i].update(dt); castMul = 1; if (keep === false) { kEnts[i].dispose(); kEnts.splice(i, 1); } }
   }
   function clearKrill() { for (const k of kEnts) k.dispose(); kEnts.length = 0; endAim(true); }
   // Plankton: a drifting cloud on the nearest enemy that slows, damages and heals you
@@ -1258,7 +1306,7 @@
   function useSkills(tgt, tgtDir) {
     if (player.cleverT > 0 || player.stunT > 0 || aim) return false; // Too Clever / stun / aiming: no moves
     for (const k of MOVE_KEYS) {
-      const sk = SKILLS[k]; if (!sk || sk.basic) continue; const lv = S.lv[sk.id] || 0;
+      const sk = SKILLS[k]; if (!sk || sk.basic || S.absorbed[sk.id]) continue; const lv = S.lv[sk.id] || 0;
       if (!lv || (sk.ult ? player.ult < 100 : skillCd[k] > 0)) continue;
       const reach = sk.radius ? sk.radius() * (sk.ult ? 1 : 0.9) : (sk.dash ? sk.dash + 2 : 4.5);
       const want = tapped(k) || (SETTINGS.auto[k] && tgt && tgt.d <= reach);
@@ -1290,7 +1338,7 @@
       el.querySelector('em').style.height = (cdFrac * 100) + '%';
       const inner = sk.ult ? el.querySelector('div') : el.querySelector('.hexi');
       const txt = sk.ult ? '<b>' + sk.key + '</b><span>' + (lv ? (player.ult >= 100 ? 'Ready' : Math.floor(player.ult) + '%') : 'Locked') + '</span>'
-        : '<b>' + sk.key + ' ' + sk.name + '</b><span>' + (lv ? 'Lv ' + lv + '/' + sk.max + (skillCd[k] > 0 ? ' · ' + Math.ceil(skillCd[k]) : '') : 'Locked') + '</span>';
+        : S.absorbed[sk.id] ? '<b>' + sk.key + ' ' + sk.name + '</b><span>Fused</span>' : '<b>' + sk.key + ' ' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b><span>' + (lv ? 'Lv ' + lv + '/' + sk.max + (skillCd[k] > 0 ? ' · ' + Math.ceil(skillCd[k]) : '') : 'Locked') + '</span>';
       if (inner.innerHTML !== txt) inner.innerHTML = txt;
     }
     const dEm = $('dodgecd').querySelector('em');
@@ -1406,7 +1454,7 @@
     $('lutitle').textContent = title || 'LEVEL UP';
     paused = true; document.exitPointerLock();
     const pool = [];
-    const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0).length;
+    const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0 && !S.absorbed[u.id]).length;
     const cands = UPGRADES.filter(u => (S.lv[u.id] || 0) < (u.max || 5) && !(u.move && !S.lv[u.id] && learned >= S.moveSlots)) /* new moves only while a move slot is free */ .flatMap(u => u.fighter ? [u, u] : [u]); // Character skills show up twice as often
     while (pool.length < 3 && cands.length) { const u = cands.splice(Math.floor(Math.random() * cands.length), 1)[0]; if (!pool.includes(u)) pool.push(u); }
     const box = $('cards'); box.innerHTML = '';
