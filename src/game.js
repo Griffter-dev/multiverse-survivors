@@ -69,13 +69,16 @@
       attacks: [{ anim: 'attack1', time: 0.38, dmg: 14 }, { anim: 'attack2', time: 0.38, dmg: 16 }, { anim: 'attack3', time: 0.5, dmg: 28 }] },
     'Krillion': { hp: 110, move: 6.0, range: 9, ranged: true, cell: [400, 140], scale: {},
       attacks: [{ anim: 'attack1', time: 0.3, dmg: 11 }, { anim: 'attack2', time: 0.32, dmg: 13 }, { anim: 'attack3', time: 0.4, dmg: 20 }] },
+    'Noctia': { hp: 100, move: 6.1, range: 9, ranged: true, bolt: 'n_star', cell: [400, 140], scale: {},
+      attacks: [{ anim: 'attack1', time: 0.3, dmg: 11 }, { anim: 'attack2', time: 0.3, dmg: 12 }, { anim: 'attack3', time: 0.4, dmg: 21 }] },
     'Character 3': { hp: 140, move: 5.6, range: 3.0, cell: [256, 192], scale: {},
       attacks: [{ anim: 'attack1', time: 0.36, dmg: 13 }, { anim: 'attack2', time: 0.36, dmg: 15 }, { anim: 'attack3', time: 0.48, dmg: 25 }] },
   };
   // Characters whose art is not in yet use a tinted placeholder mannequin with these stats.
   const PLACEHOLDER_DEF = { hp: 110, move: 5.8, range: 2.7, cell: [192, 128], scale: {},
     attacks: [{ anim: 'attack1', time: 0.34, dmg: 12 }, { anim: 'attack2', time: 0.34, dmg: 14 }, { anim: 'attack3', time: 0.45, dmg: 22 }] };
-  const ALL_SETS = () => Object.assign({}, typeof SPRITE_SETS !== 'undefined' ? SPRITE_SETS : {}, typeof KRILL_SETS !== 'undefined' ? KRILL_SETS : {});
+  const ALL_SETS = () => Object.assign({}, typeof SPRITE_SETS !== 'undefined' ? SPRITE_SETS : {}, typeof KRILL_SETS !== 'undefined' ? KRILL_SETS : {}, typeof NOC_SETS !== 'undefined' ? NOC_SETS : {});
+  const charPortrait = n => (typeof PORTRAITS !== 'undefined' && PORTRAITS[n]) || (n === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || (n === 'Noctia' && typeof NOC_PORTRAIT !== 'undefined' && NOC_PORTRAIT) || PLACEHOLDER_PORTRAIT;
   const spritesOf = n => { const A = ALL_SETS(); const sk = typeof skinOf === 'function' ? skinOf(n) : null; return (sk && A[n + '__' + sk.id]) || A[n] || PLACEHOLDER_SPRITES; };
   const isPlaceholder = n => !ALL_SETS()[n];
   let fighter = 'Character 1', DEF = PLACEHOLDER_DEF;
@@ -277,12 +280,13 @@
   function firePebble(dmg) {
     const t = nearestEnemy(T.attackRange + 1);
     const dir = t ? new THREE.Vector3(t.e.g.position.x - player.pos.x, 0, t.e.g.position.z - player.pos.z).normalize() : player.facing.clone();
-    const peb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial({ color: 0x8fa3b0, flatShading: true }));
+    const bolt = DEF.bolt && fxPlane(DEF.bolt, 0.7);
+    const peb = bolt || new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial({ color: 0x8fa3b0, flatShading: true }));
     const p = new THREE.Vector3(player.pos.x + dir.x * 0.6, player.pos.y + 0.9, player.pos.z + dir.z * 0.6); scene.add(peb);
     let travel = 0;
     kEnts.push({ update(dt) {
       const step = 22 * dt; p.addScaledVector(dir, step); travel += step; p.y = groundY(p.x, p.z) + 0.9 - travel * 0.015;
-      peb.position.copy(p); peb.rotation.x += dt * 12; peb.rotation.z += dt * 9;
+      peb.position.copy(p); if (bolt) { peb.rotation.set(0, camYaw, peb.rotation.z + dt * 10); } else { peb.rotation.x += dt * 12; peb.rotation.z += dt * 9; }
       const h = nearestFrom(p.x, p.z, 0.8);
       if (h) { damageEnemy(h.e, dmg); spawnFx('impact', p.x, p.z, 1.2, false, 0.6); return false; }
       return travel < T.attackRange + 2;
@@ -947,8 +951,9 @@
   const kEnts = []; // live effects owned by moves (clouds, swarms, slashes, the golden krill)
   const krillTex = {};
   function fxPlane(key, size, opacity = 1) {
-    if (typeof KRILL_FX === 'undefined' || !KRILL_FX[key]) return null;
-    if (!krillTex[key]) { const t = loader.load(KRILL_FX[key]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; krillTex[key] = t; }
+    const FXS = Object.assign({}, typeof KRILL_FX !== 'undefined' ? KRILL_FX : {}, typeof NOC_FX !== 'undefined' ? NOC_FX : {});
+    if (!FXS[key]) return null;
+    if (!krillTex[key]) { const t = loader.load(FXS[key]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; krillTex[key] = t; }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: krillTex[key], transparent: true, alphaTest: 0.4, opacity, depthWrite: false, side: THREE.DoubleSide }));
     scene.add(m); return m;
   }
@@ -1203,6 +1208,7 @@
     'Character 3': { tag: 'Placeholder', color: '#e0b23a' },
     // Placeholders until the real characters and art are picked.
     'Krillion': { tag: 'Water', color: '#e8553f' },
+    'Noctia': { tag: 'Star', color: '#6c4bd8' },
     'Character 5': { tag: 'Placeholder', color: '#2ecc71' },
     'Character 6': { tag: 'Placeholder', color: '#f39c12' },
     'Character 7': { tag: 'Placeholder', color: '#1abc9c' },
@@ -1217,7 +1223,7 @@
     const { tag: sinName, color: col } = metaOf(fighter);
     document.documentElement.style.setProperty('--ac', col);
     $('pname').textContent = fighter; $('psin').textContent = sinName;
-    $('pimg').src = (typeof PORTRAITS !== 'undefined' && PORTRAITS[fighter]) || (fighter === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || PLACEHOLDER_PORTRAIT;
+    $('pimg').src = charPortrait(fighter);
     $('modetag').textContent = (mode === 'endless' ? 'Endless' : 'Normal') + ' · ' + DIFFS[diff].name;
     $('mapname').textContent = MAP.name + ' · ' + MAP.zones[zone].name;
     if (!hudReady) { hudReady = true; streak = 0; streakT = 0; coins = 0; lastKills = kills; applyLab(); } renderItems(); renderSupports();
@@ -1344,9 +1350,9 @@
   $('again').onclick = () => location.reload();
   // Main menu: mode + Character select
   // Roster: 3 starters + 6 more. Characters 4-9 are placeholders until their art is in.
-  const ROSTER = ['Krillion', 'Character 1', 'Character 2', 'Character 3', 'Character 5', 'Character 6', 'Character 7', 'Character 8', 'Character 9'];
+  const ROSTER = ['Krillion', 'Noctia', 'Character 1', 'Character 2', 'Character 3', 'Character 6', 'Character 7', 'Character 8', 'Character 9'];
   const PLAYABLE = ROSTER.slice(); // placeholders are playable for testing
-  const OPEN_CHARS = ['Krillion']; // playable without a quest (for now)
+  const OPEN_CHARS = ['Krillion', 'Noctia']; // playable without a quest (for now)
   const isOpen = n => isPlaceholder(n) || OPEN_CHARS.includes(n) || save.unlocked.includes(n);
   const STARTERS = ['Character 1', 'Character 2', 'Character 3'];
   let chosen = null;
@@ -1383,7 +1389,7 @@
     const list = owned(); if (!list.includes(chosen)) chosen = list[0];
     $('hname').textContent = chosen; charPreview(chosen);
     $('hdots').innerHTML = list.map(n => '<i class="' + (n === chosen ? 'on' : '') + '"></i>').join('');
-    $('havatar').src = (typeof PORTRAITS !== 'undefined' && PORTRAITS[chosen]) || (chosen === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || PLACEHOLDER_PORTRAIT;
+    $('havatar').src = charPortrait(chosen);
     $('hshards').textContent = metaSafe().shards || 0; $('hgold').textContent = 0; $('howned').textContent = list.length + '/' + ROSTER.length;
   }
   function cycle(d) { const list = owned(); const i = list.indexOf(chosen); chosen = list[(i + d + list.length) % list.length]; drawHome(); drawMenu(); }
@@ -1427,12 +1433,13 @@
   const STAT_NAMES = [['hp', 'HP'], ['atk', 'Attack'], ['def', 'Defense'], ['spa', 'Sp. Atk'], ['spd', 'Sp. Def'], ['spe', 'Speed']];
   const BASE_STATS = {
     'Krillion': { hp: 70, atk: 55, def: 60, spa: 85, spd: 65, spe: 90 },
+    'Noctia': { hp: 65, atk: 60, def: 55, spa: 95, spd: 70, spe: 85 },
     'Character 1': { hp: 65, atk: 70, def: 55, spa: 90, spd: 70, spe: 80 },
     'Character 2': { hp: 80, atk: 95, def: 70, spa: 45, spd: 60, spe: 75 },
     'Character 3': { hp: 75, atk: 85, def: 75, spa: 60, spd: 70, spe: 65 },
   };
   const statsOf = n => BASE_STATS[n] || { hp: 70, atk: 70, def: 70, spa: 70, spd: 70, spe: 70 };
-  const portraitOf = n => (typeof PORTRAITS !== 'undefined' && PORTRAITS[n]) || (n === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || PLACEHOLDER_PORTRAIT;
+  const portraitOf = charPortrait;
   const MAP_TAGS = { desert: [['Desert', '#e0a040'], ['Ruins', '#b07850'], ['Sand', '#d8c070']], ocean: [['Water', '#3fa0e8'], ['Beach', '#e8d08a'], ['Reef', '#3fd0b0']], city: [['Urban', '#8a8fa8'], ['Ruins', '#b07850'], ['Night', '#6a5acd']] };
   let selFrom = 'play', csTab = 'sum', csFilter = 'all', csView = null, runMode = 'normal';
   const scrOpen = id => $(id).style.display === 'block';
