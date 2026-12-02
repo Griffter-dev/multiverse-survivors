@@ -315,6 +315,8 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 .wd{background:#24203f;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid transparent}.wd.on{border-color:var(--rc);box-shadow:0 0 12px var(--rc)}
 .wdp{width:150px;height:100px;background-repeat:no-repeat;background-position:0 0;image-rendering:pixelated;background-color:#191630;border-radius:10px}.wd.lk .wdp{filter:grayscale(.6) brightness(.7)}
 .wd b{font-size:15px}.wd small{color:var(--rc);font-weight:bold}.wd button{margin-top:4px;border:0;border-radius:10px;padding:7px 14px;font:bold 13px 'Trebuchet MS',sans-serif;color:#fff;background:#7b2ff2;cursor:pointer}.wd button:disabled{background:#3a3470;cursor:default}.wd em{font-size:11px;color:#cfc8ff;text-align:center}
+#bagchip{margin:0 6px 6px 4px;display:inline-block;background:rgba(70,40,10,.9);border:1.5px solid #ffb84d;border-radius:10px;padding:4px 10px;color:#ffe2b8;font:bold 13px var(--hud-font)}#bagchip span{background:#ff4040;color:#fff;border-radius:5px;padding:0 6px;margin-left:4px}
+#ms-modes{flex-wrap:wrap}#ms-modes button{flex:1 1 40%}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -389,11 +391,11 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
   <div id="ms-you"><img id="ms-yimg"><div><small>Your character</small><b id="ms-yname"></b><span id="ms-ytag" class="chip"></span></div><button id="ms-change">Change</button></div>
   <div id="ms-guard"><small>GUARDIANS &middot; every run, one at random per zone</small><div id="ms-zones"></div></div></div>
  <div id="ms-prep"><div class="mp-h">Prepare run <span id="ms-pmap"></span></div><div class="mp-l">MODE</div>
-  <div id="ms-modes"><button data-m="normal" class="on">Classic<small>Zones, guardians and shrine</small></button><button data-m="endless">Survival<small>Endless: hordes and milestones</small></button><button data-m="tower">Tower<small>Climb floors, stack curses</small></button></div>
+  <div id="ms-modes"><button data-m="normal" class="on">Classic<small>Zones, guardians and shrine</small></button><button data-m="endless">Survival<small>Endless: hordes and milestones</small></button><button data-m="tower">Tower<small>Climb floors, stack curses</small></button><button data-m="expedition">Expedition<small>Loot, survive the red night, extract</small></button></div>
   <div class="mp-l">DIFFICULTY</div><div id="ms-diffs"></div><button id="ms-start" class="bigbtn">Start! <kbd>Enter</kbd></button></div></div>
 <div id="menu"><button id="mback" class="sl pbt">&#8249; Back</button><h1>NEXVERSE</h1><div id="menutitle" style="color:#b9a98c">Choose your character</div><div id="fighters"></div>
 <div id="skinrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#b9a98c"></div><div style="color:#b9a98c;margin-top:10px">Map</div><div id="maps" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Difficulty</div><div id="diffs" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Choose a mode</div>
-<div><button class="modebtn" data-mode="normal">Normal<small>3 zones: survive until the portal opens, then beat the boss</small></button><button class="modebtn" data-mode="tower" style="display:none">Tower</button><button class="modebtn" data-mode="endless">Endless<small>No end. How long can you last?</small></button></div><button id="labbtn" class="modebtn" style="background:#2a1f15">Lab<small>Spend Shards on permanent upgrades</small></button><button id="devunlock" style="display:none">dev: unlock all Characters</button></div>
+<div><button class="modebtn" data-mode="normal">Normal<small>3 zones: survive until the portal opens, then beat the boss</small></button><button class="modebtn" data-mode="tower" style="display:none">Tower</button><button class="modebtn" data-mode="expedition" style="display:none">Expedition</button><button class="modebtn" data-mode="endless">Endless<small>No end. How long can you last?</small></button></div><button id="labbtn" class="modebtn" style="background:#2a1f15">Lab<small>Spend Shards on permanent upgrades</small></button><button id="devunlock" style="display:none">dev: unlock all Characters</button></div>
 <div id="win"><h1 id="wintitle">RUN CLEARED</h1><div id="winstats" style="font-size:18px"></div><button id="again">Back to home</button></div>
 <div id="bossbar"><span id="bossname">THE CLOCKWORK REAPER</span><div id="bossbg"><div id="bossfill"></div></div></div>
 <div id="prompt"></div><div id="objective"></div>
@@ -420,7 +422,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 </div>
 <div id="hud">
  <div id="items"><i class="pn cut"></i><i class="pn cut"></i><i class="pn cut"></i><i class="cut emp"></i><i class="cut emp"></i></div>
- <div id="riftchip" style="display:none"></div>
+ <div id="bagchip" style="display:none"></div><div id="riftchip" style="display:none"></div>
  <div id="moves"><div class="mv hexo" id="skill0hud"><div class="hexi"></div><em></em></div><div class="mv hexo" id="skill1hud"><div class="hexi"></div><em></em></div><div class="mv hexo" id="skill2hud"><div class="hexi"></div><em></em></div><div class="mv hexo" id="skill4hud"><div class="hexi"></div><em></em></div><div class="mv hexo" id="skill5hud"><div class="hexi"></div><em></em></div><div class="mv hexo" id="dodgecd"><div class="hexi"><b>Dodge</b><span>L</span></div><em></em></div></div>
  <div id="ultwrap"><div id="ultlab" class="sl">Ultimate</div><div id="skill3hud" class="oct"><div class="oct"><b>R</b><span></span></div><em></em></div></div>
 </div>

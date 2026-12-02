@@ -270,7 +270,7 @@
     if (!opts.boss && MAP.tint) { pm.userData.base = MAP.tint.slice(); pm.color.setRGB(MAP.tint[0], MAP.tint[1], MAP.tint[2]); }
     g.add(plane); g.position.set(x, 0, z); scene.add(g);
     const bar = document.createElement('div'); bar.className = 'ebar'; bar.innerHTML = '<i></i><b></b>'; document.body.appendChild(bar);
-    const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60) * (tower ? tower.hp * (1 + 0.12 * (tower.floor - 1)) : 1));
+    const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60) * (tower ? tower.hp * (1 + 0.12 * (tower.floor - 1)) : 1) * (exped && exped.night ? 2.2 : 1));
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
     { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
@@ -450,6 +450,7 @@
   }
   function die() {
     player.dead = true; setAnim('death'); document.exitPointerLock(); clearKrill();
+    if (exped && exped.bag) { popup('Your bag was lost (' + exped.bag + ' Shards)', '#ff9b8a'); exped.bag = 0; drawBag(); }
     $('stats').textContent = 'Survived ' + fmtTime(runTime) + '  ·  Level ' + level + '  ·  ' + kills + ' kills';
     $('dead').style.display = 'flex'; endRunRewards(false);
   }
@@ -580,7 +581,7 @@
         e.mat.emissive.setHex(e.flash > 0 ? 0x555555 : 0x000000);
         if (e.slowT > 0) e.slowT -= dt; if (e.dragged > 0) e.dragged -= dt;
         if (disabled(e)) { /* stunned, asleep, frozen or shocked: can't move or attack */ }
-        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (tower ? tower.spd : 1) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
+        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (tower ? tower.spd : 1) * (exped && exped.night ? 1.35 : 1) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
         else if (e.t <= 0 && !player.dead) { e.state = 'windup'; e.t = e.windup || T.enemyWindup; e.kind = Math.random() < (e.boss ? 0.5 : 0.7) ? 'yellow' : 'red'; }
       } else if (e.state === 'windup') {
         if (disabled(e)) { e.state = 'chase'; e.t = 0.6; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); continue; }
@@ -715,6 +716,7 @@
     if (S.regen > 0 && !player.dead) player.hp = Math.min(player.maxHp, player.hp + S.regen * dt);
     zoneTime += dt;
     if (mode === 'tower') updateTower();
+    if (mode === 'expedition') updateExpedition();
     const lastZone = inShrine();
     if (mode === 'normal' && !lastZone) {
       checkForge();
@@ -731,7 +733,7 @@
     }
     if (bossRef && !bossRef.dead) { $('bossbar').style.display = 'block'; $('bossfill').style.width = (bossRef.hp / bossRef.maxHp * 100) + '%'; }
     else $('bossbar').style.display = 'none';
-    const cap = Math.round(Math.min(T.maxEnemies, T.startCap + zone * 6 + Math.floor(zoneTime / 60 * T.capPerMin)) * Math.min(1.5, DIFFS[diff].spawn)) + (tower ? 4 + tower.cap + tower.floor : 0);
+    const cap = Math.round(Math.min(T.maxEnemies, T.startCap + zone * 6 + Math.floor(zoneTime / 60 * T.capPerMin)) * Math.min(1.5, DIFFS[diff].spawn)) + (tower ? 4 + tower.cap + tower.floor : 0) + (exped && exped.night ? 14 : 0);
     spawnT -= dt;
     if (spawnT <= 0 && enemies.length < cap) { spawnAroundPlayer(); if (runTime > 60) spawnAroundPlayer(); spawnT = Math.max(0.5, T.spawnEvery - runTime / 120) / DIFFS[diff].spawn; }
     // XP shards: magnet + pickup
@@ -811,6 +813,7 @@
     hunt:   { name: 'Hunt', color: 0xff7a30, hint: 'Kill the elite that appears.' },
     defend: { name: 'Defend', color: 0x5ad1ff, hint: 'Stay in the circle for 30 seconds.' },
     rift:   { name: 'Rift', color: 0x9b59b6, hint: 'Complete a timed challenge.' },
+    extract: { name: 'Exit portal', color: 0xffb84d, hint: 'Press F to extract with your bag.' },
     crift:  { name: 'Challenge rift', color: 0xc99bff, hint: 'Complete the challenge.' },
     merchant: { name: 'Merchant', color: 0x2ecc71, hint: 'Buy items for Gold. Leaves soon.' },
     capture: { name: 'Capture Alpha', color: 0xffd23f, hint: 'Make it your support for this run.' },
@@ -999,6 +1002,36 @@
     });
     $('forge').style.display = 'flex';
   }
+
+  // ---------- Expedition mode (PokeBonk-style extraction) ----------
+  // Loot goes into your bag as you fight. At 8:00 the red night falls: enemies get much stronger and an exit portal
+  // opens somewhere on the map. Reach it and press F to extract and keep the bag. Die and the bag is lost.
+  let exped = null;
+  const NIGHT_AT = 480;
+  function startExpedition() { exped = { bag: 0, night: false, portal: null }; drawBag(); $('objective').style.display = 'block'; popup('EXPEDITION: fill your bag, get out before you fall', '#ffb84d'); }
+  function drawBag() { const c = $('bagchip'); if (!c) return; c.style.display = exped ? '' : 'none'; if (exped) c.innerHTML = '<b>Bag: ' + exped.bag + ' Shards</b>' + (exped.night ? ' <span>EXTRACT!</span>' : ''); }
+  function bagLoot(n, src) { if (!exped || player.dead) return; exped.bag += n; drawBag(); floatNum(src || player.pos, '+' + n + ' bag', '#ffb84d'); }
+  function updateExpedition() {
+    if (!exped) return;
+    if (!exped.night) {
+      $('objective').textContent = 'Expedition: loot the map  ·  Red night in ' + fmtTime(Math.max(0, NIGHT_AT - runTime));
+      if (runTime >= NIGHT_AT) {
+        exped.night = true; shake(0.5, 1.2); popup('THE RED NIGHT FALLS! Reach the exit portal', '#ff4040');
+        const red = new THREE.Color(0x3a0610); scene.background = red; if (renderer.setClearColor) renderer.setClearColor(red); if (scene.fog) scene.fog.color = red;
+        const [x, z] = openSpot(25); exped.portal = makeEvent('extract', x, z, null); drawBag();
+      }
+    } else {
+      const p = exped.portal, d = p ? Math.hypot(p.grp.position.x - player.pos.x, p.grp.position.z - player.pos.z) : 0;
+      $('objective').textContent = 'RED NIGHT: reach the exit portal (' + Math.round(d) + 'm) and press F to extract';
+    }
+  }
+  function extract() {
+    paused = true; document.exitPointerLock();
+    const bag = exped.bag; meta.shards += bag; meta.expBest = Math.max(meta.expBest || 0, bag); writeMeta();
+    $('wintitle').textContent = 'EXTRACTED!';
+    $('winstats').textContent = 'Bag kept: +' + bag + ' Shards  ·  Survived ' + fmtTime(runTime) + '  ·  Level ' + level + '  ·  ' + kills + ' kills';
+    exped = null; $('win').style.display = 'flex'; endRunRewards(false);
+  }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
@@ -1011,6 +1044,7 @@
     }
     if (ev.type === 'merchant') return openShop(ev);
     if (ev.type === 'forge') return openForge(ev);
+    if (ev.type === 'extract') return extract();
     if (ev.type === 'capture') return captureAlpha(ev);
     if (ev.type === 'altar') return wakeGuardian();
     if (ev.type === 'portal') { if (ev.final) { scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1); portalOpen = false; return winRun(); } return nextZone(); }
@@ -1477,7 +1511,7 @@
     document.documentElement.style.setProperty('--ac', col);
     $('pname').textContent = fighter; $('psin').textContent = sinName;
     $('pimg').src = charPortrait(fighter);
-    $('modetag').textContent = (mode === 'endless' ? 'Endless' : mode === 'tower' ? 'Tower' : 'Normal') + ' · ' + DIFFS[diff].name;
+    $('modetag').textContent = (mode === 'endless' ? 'Endless' : mode === 'tower' ? 'Tower' : mode === 'expedition' ? 'Expedition' : 'Normal') + ' · ' + DIFFS[diff].name;
     if (!tower) $('mapname').textContent = MAP.name + ' · ' + MAP.zones[zone].name;
     if (!hudReady) { hudReady = true; streak = 0; streakT = 0; coins = 0; lastKills = kills; applyLab(); } renderItems(); renderSupports();
   }
@@ -1675,7 +1709,7 @@
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
     loadCharacter(chosen); addSkillCards(); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); mode = b.dataset.mode; if (mode !== 'tower') placeEvents();
-    if (mode === 'normal') placeAltar(); if (mode === 'tower') startTower(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
+    if (mode === 'normal') placeAltar(); if (mode === 'tower') startTower(); if (mode === 'expedition') startExpedition(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
 
@@ -2272,6 +2306,7 @@
   let chestsOpened = 0;
   const chestCost = () => Math.round((15 + chestsOpened * 12) * Math.max(0.5, 1 - S.luck / 200)); // Luck makes chests cheaper (down to half price)
   function openChest() {
+    if (exped) bagLoot(8 + Math.floor(Math.random() * 8));
     if (Math.random() < 0.3) gainRiftShard();
     const a = rollItem(), b = rollItem([a]), c = rollItem([a, b]);
     const offers = [a, b, c].filter(Boolean).map(it => ({ it }));
@@ -2299,6 +2334,7 @@
   ];
   let firstEliteDropped = false, alphaT = 100, supplyT = 75, merchantT = 110;
   function onEnemyKilled(e) {
+    if (exped && !e.boss) { if (e.elite) bagLoot(15 + Math.floor(Math.random() * 16), e.g.position); else if (Math.random() < 0.12) bagLoot(2 + Math.floor(Math.random() * 5), e.g.position); }
     if (e.golden || (e.elite && !e.boss && Math.random() < 0.3)) gainRiftShard();
     if (e.elite && !firstEliteDropped) { firstEliteDropped = true; spawnEventNear('chest', 1.5, { free: true }); popup('The elite dropped a chest!', '#f5d76e'); }
     if (e.alpha) {
