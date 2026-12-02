@@ -3,7 +3,7 @@
   "name": "multiverse-survivors",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
-  // Account storage: once the SAVES namespace exists, its id is added here as
-  // "kv_namespaces": [{ "binding": "SAVES", "id": "..." }]
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Account storage (Workers KV namespace "nexverse-saves")
+  "kv_namespaces": [{ "binding": "SAVES", "id": "aba2268a7afc4184b50b97d5dc95c7e5" }]
 }
