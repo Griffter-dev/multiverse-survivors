@@ -1,4 +1,4 @@
-# Multiversal Survival
+# MultiverseBonk
 
 A browser survivor game: pick a fighter, survive three zones on each map, beat the guardians, take the portal, and defeat the boss at the shrine.
 
