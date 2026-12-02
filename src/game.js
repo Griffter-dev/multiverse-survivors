@@ -1,4 +1,4 @@
-// NeXverse — Milestone 5 (part 1): menu, Normal/Endless modes, Boss boss. Milestone 4: combat, waves, XP, upgrades, clash, map events and Character quests.
+// NexVerse — Milestone 5 (part 1): menu, Normal/Endless modes, Boss boss. Milestone 4: combat, waves, XP, upgrades, clash, map events and Character quests.
 (function () {
   // ---------- Settings (tune here) ----------
   const KEYS = {
