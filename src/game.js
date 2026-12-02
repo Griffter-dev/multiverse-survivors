@@ -1297,7 +1297,7 @@
     SKILLS = skillsOf(fighter);
     for (const k of MOVE_KEYS) {
       const sk = SKILLS[k]; if (!sk) continue;
-      UPGRADES.push({ id: sk.id, fighter: true, move: !sk.ult, max: sk.max, name: (sk.ult ? '★ ULT · ' : '') + fighter + ' · ' + sk.name + (sk.stat ? ' [' + sk.stat + ']' : ''), desc: sk.desc + ' [' + sk.key + ']',
+      UPGRADES.push({ id: sk.id, fighter: true, move: !sk.ult, max: sk.max, name: (sk.ult ? '★ ULT · ' : '') + fighter + ' · ' + sk.name, desc: sk.desc + ' [' + sk.key + ']',
         descUp: 'More damage, shorter cooldown' + (sk.aoe ? ', bigger area' : '') });
     }
   }
@@ -1306,7 +1306,7 @@
     paused = true; document.exitPointerLock();
     const pool = [];
     const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0).length;
-    const cands = UPGRADES.filter(u => (S.lv[u.id] || 0) < (u.max || 5) && !(u.move && !S.lv[u.id] && learned >= S.moveSlots)) // new moves only while a move slot is free.flatMap(u => u.fighter ? [u, u] : [u]); // Character skills show up twice as often
+    const cands = UPGRADES.filter(u => (S.lv[u.id] || 0) < (u.max || 5) && !(u.move && !S.lv[u.id] && learned >= S.moveSlots)) /* new moves only while a move slot is free */ .flatMap(u => u.fighter ? [u, u] : [u]); // Character skills show up twice as often
     while (pool.length < 3 && cands.length) { const u = cands.splice(Math.floor(Math.random() * cands.length), 1)[0]; if (!pool.includes(u)) pool.push(u); }
     const box = $('cards'); box.innerHTML = '';
     pool.forEach((u, i) => {
@@ -1416,7 +1416,7 @@
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; /* start with your first move */ refreshQuest(); zone = 0; applyZone(); placeEvents();
+    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; /* start with your first move */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); placeEvents();
     mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
@@ -2024,7 +2024,7 @@
     // Skills
     const rows = [['basic', 'Basic attack', 'Combo', 0, 0]];
     if (SKILLS.passive) rows.push(['passive', 'Passive · ' + SKILLS.passive.name, SKILLS.passive.desc, 0, 0]);
-    for (const k of MOVE_KEYS) { const sk = SKILLS[k]; if (sk) rows.push([k, sk.key + ' · ' + sk.name + (sk.stat ? ' [' + sk.stat + ']' : ''), sk.desc, S.lv[sk.id] || 0, sk.max]); }
+    for (const k of MOVE_KEYS) { const sk = SKILLS[k]; if (sk) rows.push([k, sk.key + ' · ' + sk.name, sk.desc, S.lv[sk.id] || 0, sk.max]); }
     $('pa-skills').innerHTML = rows.map(r => '<div class="pr"><span><b>' + r[1] + '</b> <i class="sl ' + (SETTINGS.auto[r[0]] ? 'au' : 'mn') + '">' + (SETTINGS.auto[r[0]] ? 'Auto' : 'Manual') + '</i><small>' + r[2] + '</small></span><span>' + (r[4] ? (r[3] ? 'Lv ' + r[3] + '/' + r[4] : 'Locked') : '') + '</span></div>').join('');
     // Upgrades
     const ups = UPGRADES.filter(u => !u.fighter && S.lv[u.id]);
