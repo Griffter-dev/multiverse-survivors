@@ -188,6 +188,30 @@
     city: { zones: [['Shadow', 'Normal'], ['Metal', 'Shadow'], ['Shadow', 'Mind']], boss: 'Shadow' } };
   const zoneTypes = (m, z) => { const t = MAP_TYPES[m.id] || MAP_TYPES.desert; return t.zones[Math.min(z, t.zones.length - 1)]; };
   const charType = n => { const t = (CHAR_META[n] || {}).tag; return TYPE_COLORS[t] ? t : 'Normal'; };
+
+  // ---------- Status effects ----------
+  // Only character moves apply these (never items or upgrades). Wet sets up combos: a Storm hit Shocks, an Ice hit Freezes.
+  const STATUS = { burn: ['Burn', '#ff7a30'], bleed: ['Bleed', '#d8283c'], wet: ['Wet', '#3fa0e8'], shocked: ['Shock', '#f5d23f'], frozen: ['Frozen', '#8fe3ff'],
+    sleep: ['Sleep', '#b49cff'], stun: ['Stun', '#ffffff'], root: ['Root', '#5ccf5a'], slow: ['Slow', '#7fe8b8'], weaken: ['Weak', '#c8c0a8'], curse: ['Curse', '#9b4dff'] };
+  const DISABLING = ['stun', 'sleep', 'frozen', 'shocked'];
+  function applyStatus(e, k, dur, power = 1) {
+    if (!e || e.dead) return; e.st = e.st || {}; e.stPow = e.stPow || {};
+    if (e.boss && DISABLING.includes(k)) dur *= 0.35; // bosses shrug disables off quickly
+    e.st[k] = Math.max(e.st[k] || 0, dur); e.stPow[k] = Math.max(e.stPow[k] || 0, power);
+  }
+  const hasSt = (e, k) => e.st && e.st[k] > 0;
+  const disabled = e => DISABLING.some(k => hasSt(e, k));
+  function tickStatus(e, dt) {
+    if (!e.st) return;
+    let tags = '';
+    for (const k in e.st) {
+      if (e.st[k] <= 0) continue; e.st[k] -= dt;
+      if (k === 'burn' || k === 'bleed') { e.stAcc = (e.stAcc || 0) + dt; if (e.stAcc >= 0.5) { e.stAcc = 0; hurtEnemy(e, Math.max(1, Math.round(e.stPow[k] * (k === 'bleed' ? 1.3 : 1))), STATUS[k][1]); if (e.dead) return; } }
+      tags += '<u style="background:' + STATUS[k][1] + '">' + STATUS[k][0] + '</u>';
+    }
+    if (e.stTags !== tags) { e.stTags = tags; let el = e.bar.querySelector('q'); if (!el) { el = document.createElement('q'); e.bar.appendChild(el); } el.innerHTML = tags; }
+  }
+  let strikeMul = 1; // Weaken: the striking enemy deals less damage
   const S = { dmg: 1, atkSpd: 1, move: 1, pickup: 1, lv: {}, crit: 0.03, critDmg: 1.5, armor: 0, regen: 0, thorns: 0, lunaMul: 1, xpMul: 1, revive: 0, luck: 0, supSlots: 2, supPower: 1, moveSlots: 3 };
   function spawnEnemy(x, z, opts = {}) {
     const g = new THREE.Group();
@@ -270,12 +294,17 @@
     const mult = e.stagger > 0 ? 2 : 1;
     // Crit over 100% turns the extra into mega crit chance (x1.5 more on top of a crit)
     const crit = Math.random() < S.crit, mega = crit && S.crit > 1 && Math.random() < S.crit - 1;
-    const tm = typeMul(srcType || charType(fighter), e.type);
-    const total = Math.round(dmg * mult * (1 + player.sanity / 100) * (crit ? S.critDmg : 1) * (mega ? 1.5 : 1) * tm);
+    const st = srcType || charType(fighter), tm = typeMul(st, e.type);
+    let combo = 1;
+    if (hasSt(e, 'wet') && st === 'Storm') { e.st.wet = 0; applyStatus(e, 'shocked', 1.2); combo = 1.3; popup('SHOCKED!', '#f5d23f'); }
+    else if (hasSt(e, 'wet') && st === 'Ice') { e.st.wet = 0; applyStatus(e, 'frozen', 2); combo = 1.2; popup('FROZEN!', '#8fe3ff'); }
+    const total = Math.round(dmg * mult * (1 + player.sanity / 100) * (crit ? S.critDmg : 1) * (mega ? 1.5 : 1) * tm * combo);
     return hurtEnemy(e, total, mega ? '#ff5ce0' : crit ? '#ffd23f' : mult > 1 ? '#ff5e5e' : tm < 1 ? '#9a9a9a' : '#fff', tm);
   }
   function hurtEnemy(e, total, color, tm = 1) {
     if (e.dead) return;
+    if (hasSt(e, 'curse')) total = Math.round(total * 1.25);
+    if (hasSt(e, 'sleep')) e.st.sleep = 0; // any hit wakes a sleeping enemy
     e.hp -= total; e.flash = 0.12; totalDmg += total; player.ult = Math.min(100, player.ult + total / (40 + level * 6));
     floatNum(e.g.position, total, color, tm); e.hitT = 0.2;
     if (e.hp <= 0) {
@@ -331,8 +360,6 @@
         continue;
       }
       damageEnemy(e, dmg * S.dmg);
-      if (S.lv.burn) e.burnT = 3;
-      if (S.lv.bleed) e.bleed = (e.bleed || 0) + S.lv.bleed;
     }
   }
 
@@ -345,7 +372,7 @@
       if (d < 6 && !player.dead) { if (player.iframeT > 0) popup('DODGED', '#9fd3ff'); else hurtPlayer(e.dmg); }
       return;
     }
-    if (e.bleed) { hurtEnemy(e, 4 * e.bleed, '#e05050'); e.bleed = Math.max(0, e.bleed - 1); if (e.dead) return; }
+    strikeMul = hasSt(e, 'weaken') ? 0.7 : 1;
     const to = player.pos.clone().sub(e.g.position); to.y = 0;
     if (to.length() > (e.reach || T.enemyReach) + 0.4 || player.dead) return;
     if (player.iframeT > 0) { popup('DODGED', '#9fd3ff'); return; }
@@ -364,7 +391,7 @@
   }
   function hurtPlayer(d, src) {
     if (player.cleverT > 0) { popup('TOO CLEVER', '#9fd3ff'); return; }
-    d = d * DIFFS[diff].dmg;
+    d = d * DIFFS[diff].dmg * strikeMul; strikeMul = 1;
     d = Math.max(1, Math.round(d * (1 - Math.min(0.6, S.armor))));
     if (src && S.thorns) hurtEnemy(src, Math.round(S.thorns), '#c9b6ff');
     if (player.hp - d <= 0 && S.revive > 0) { S.revive--; player.hp = Math.round(player.maxHp * 0.35); popup('REVIVED', '#97c459'); player.iframeT = 1.5; removeItemById('revive'); return; }
@@ -508,9 +535,11 @@
       } else if (e.state === 'chase') {
         e.mat.emissive.setHex(e.flash > 0 ? 0x555555 : 0x000000);
         if (e.slowT > 0) e.slowT -= dt; if (e.dragged > 0) e.dragged -= dt;
-        if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (e.slowT > 0 ? 0.5 : 1) * dt);
+        if (disabled(e)) { /* stunned, asleep, frozen or shocked: can't move or attack */ }
+        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
         else if (e.t <= 0 && !player.dead) { e.state = 'windup'; e.t = e.windup || T.enemyWindup; e.kind = Math.random() < (e.boss ? 0.5 : 0.7) ? 'yellow' : 'red'; }
       } else if (e.state === 'windup') {
+        if (disabled(e)) { e.state = 'chase'; e.t = 0.6; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); continue; }
         const now = e.t <= T.strikeCue;
         const blink = Math.floor(e.t * 5) % 2 === 0;
         const col = e.kind === 'yellow' ? (now ? 0xffd200 : 0x6a5200) : (now ? 0xff2020 : 0x6a0000);
@@ -667,7 +696,7 @@
     }
     // Burn ticks
     for (const e of enemies.slice()) {
-      if (e.burnT > 0) { e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.5) { e.burnAcc = 0; hurtEnemy(e, 2 * S.lv.burn, '#ff9b40'); } }
+      tickStatus(e, dt);
     }
     // Orbiting ink blades
     syncBlades();
@@ -997,7 +1026,7 @@
       life -= dt; tick -= dt; const gy = groundY(x, z);
       dots.forEach((d, k) => { const a = k * 2.4 + runTime * (0.6 + k * 0.05), rr = r * (0.3 + (k % 5) * 0.14); d.position.set(x + Math.cos(a) * rr, gy + 0.4 + Math.sin(runTime * 3 + k) * 0.25, z + Math.sin(a) * rr); d.rotation.y = camYaw; });
       if (tick <= 0) { tick = 0.5; let dealt = 0;
-        for (const e of enemiesNear(x, z, r)) { e.slowT = 1; const before = e.hp; hurtEnemy(e, Math.round((5 + 2 * (lv - 1)) * S.dmg), '#7fe8b8'); dealt += Math.max(0, before - Math.max(0, e.hp)); }
+        for (const e of enemiesNear(x, z, r)) { e.slowT = 1; applyStatus(e, 'wet', 4); const before = e.hp; hurtEnemy(e, Math.round((5 + 2 * (lv - 1)) * S.dmg), '#7fe8b8'); dealt += Math.max(0, before - Math.max(0, e.hp)); }
         heal(Math.round(dealt * 0.2)); }
       return life > 0;
     }, dispose() { dots.forEach(d => scene.remove(d)); } });
@@ -1040,7 +1069,7 @@
       blade.position.copy(p); blade.rotation.set(0, tb ? camYaw : Math.atan2(dir.x, dir.z) + Math.PI / 2, 0);
       const hit = nearestFrom(p.x, p.z, 1.2);
       if (hit) {
-        const e = hit.e; hurtEnemy(e, Math.round((15 + 6 * (lv - 1)) * S.dmg), '#ffffff'); shake(0.15, 0.15);
+        const e = hit.e; hurtEnemy(e, Math.round((15 + 6 * (lv - 1)) * S.dmg), '#ffffff'); applyStatus(e, 'bleed', 4, (2 + lv) * S.dmg); shake(0.15, 0.15);
         for (let k = 0; k < 5; k++) setTimeout(() => {
           if (player.dead) return; const cx = e.g.position.x, cz = e.g.position.z;
           let s = fxPlane('k_line', 2.6);
@@ -1091,13 +1120,13 @@
   }
   SKILL_SETS['Krillion'] = {
     passive: { id: 'autocorrect', name: 'Autocorrect', desc: 'Once per run, when you would die you get a krill question. Answer it right (and have Deep Cut) to revive.' },
-    skill1: { id: 'plankton', name: 'Plankton', key: 'Q', stat: 'SA', max: 8, desc: 'A plankton cloud slows enemies, deals 5 damage per tick and heals you for part of it',
+    skill1: { id: 'plankton', name: 'Plankton', key: 'Q', stat: 'SA', max: 8, desc: 'A plankton cloud slows enemies and makes them Wet, deals 5 damage per tick and heals you for part of it',
       cd: lv => Math.max(2.5, 5 - lv * 0.3), time: 0.3, radius: () => 6, hit: castPlankton },
     skill2: { id: 'schooler', name: 'Schooler', key: 'E', stat: 'A+S', max: 8, desc: 'A krill swarm latches on for 2s (4 damage per tick), then jumps to the next enemy. Shrinks each jump, regrows on a kill',
       cd: lv => Math.max(4, 9 - lv * 0.5), time: 0.3, radius: () => 8, hit: castSchooler },
     skill4: { id: 'tooclever', name: 'Too Clever', key: 'X', stat: 'SD', max: 8, desc: 'Dodge every attack for 3s. No moves meanwhile, then you are stunned for a third of the time',
       cd: lv => Math.max(10, 18 - lv * 0.8), time: 0.2, radius: () => 2.2, hit: castTooClever },
-    skill5: { id: 'deepcut', name: 'Deep Cut', key: 'V', stat: 'SA', max: 8, desc: 'A long-range slash (15 damage) that bursts into 5 more slashes (3 each) where it lands',
+    skill5: { id: 'deepcut', name: 'Deep Cut', key: 'V', stat: 'SA', max: 8, desc: 'A long-range slash (15 damage, causes Bleed) that bursts into 5 more slashes (3 each) where it lands',
       cd: lv => Math.max(3, 6.5 - lv * 0.4), time: 0.35, radius: () => 15, hit: castDeepCut },
     skill3: { id: 'krillion', name: 'One in a Krillion', key: 'R', stat: 'SA', max: 5, ult: true, desc: 'ULTIMATE: aim with a crosshair and fire a golden krill that pierces and drags enemies in its aura (12 damage per tick)',
       cd: () => 1, time: 0.2, radius: () => 25, hit: castKrillion },
@@ -1318,8 +1347,6 @@
     { id: 'move', name: 'Light Steps', desc: '+10% move speed', apply: () => S.move += 0.1 },
     { id: 'hp', name: 'Thick Coat', desc: '+20 max HP and heal 20', apply: () => { player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 20); } },
     { id: 'pickup', name: 'Ink Magnet', desc: '+40% XP pickup range', apply: () => S.pickup += 0.4 },
-    { id: 'bleed', name: 'Bleed', desc: 'Hits inflict Bleed: enemies take damage each time they attack' },
-    { id: 'burn', name: 'Burn', desc: 'Hits inflict Burn: damage over 3 seconds' },
     { id: 'orbit', name: 'Orbiting Ink Blades', desc: '+1 blade that circles you and cuts enemies' },
     { id: 'shock', name: 'Parry Shockwave', desc: 'Perfect parries release a damaging shockwave' },
   ];
