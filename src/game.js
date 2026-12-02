@@ -3,8 +3,8 @@
   // ---------- Settings (tune here) ----------
   const KEYS = {
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-    attack: ['KeyJ', 'Mouse0'], parry: ['KeyK', 'Mouse2'], dodge: ['KeyL', 'KeyC'], jump: ['Space'], slide: ['ShiftLeft', 'ShiftRight'], aim: ['KeyT'],
-    camLeft: ['ArrowLeft'], camRight: ['ArrowRight'], interact: ['KeyF'],
+    attack: ['KeyJ', 'Mouse0'], parry: ['KeyK', 'Mouse2'], dodge: ['KeyL'], jump: ['Space'], slide: ['ShiftLeft', 'ShiftRight'], aim: ['KeyT'],
+    camLeft: ['ArrowLeft'], camRight: ['ArrowRight'], interact: ['KeyF'], riftShard: ['KeyC'],
     skill1: ['KeyQ', 'KeyU'], skill2: ['KeyE', 'KeyI'], skill4: ['KeyX'], skill5: ['KeyV'], skill3: ['KeyR', 'KeyO'],
   };
   const T = {
@@ -810,6 +810,7 @@
     hunt:   { name: 'Hunt', color: 0xff7a30, hint: 'Kill the elite that appears.' },
     defend: { name: 'Defend', color: 0x5ad1ff, hint: 'Stay in the circle for 30 seconds.' },
     rift:   { name: 'Rift', color: 0x9b59b6, hint: 'Complete a timed challenge.' },
+    crift:  { name: 'Challenge rift', color: 0xc99bff, hint: 'Complete the challenge.' },
     merchant: { name: 'Merchant', color: 0x2ecc71, hint: 'Buy items for Gold. Leaves soon.' },
     capture: { name: 'Capture Alpha', color: 0xffd23f, hint: 'Make it your support for this run.' },
     portal: { name: 'Portal', color: 0xb06cff, hint: 'Enter the next zone.' },
@@ -893,6 +894,62 @@
     };
     draw(); $('forge').style.display = 'flex';
   }
+
+  // ---------- Challenge rifts (Rift Shards, C key) ----------
+  // Rift Shards drop from chests, elites and golden encounters. Press C to tear open a rift where you stand and take on
+  // a random challenge: survive the swarm, an elite duel (no healing), a speed hunt, or a cursed run (bigger reward).
+  let riftShards = 0, noHeal = false;
+  const CRIFTS = {
+    swarm: { name: 'Survive the swarm', time: 30 },
+    duel: { name: 'Elite duel', time: 45 },
+    hunt: { name: 'Speed hunt', time: 30, goal: 15 },
+    cursed: { name: 'Cursed run', time: 30, goal: 10 },
+  };
+  function gainRiftShard(n = 1) { riftShards += n; popup('+' + n + ' Rift Shard (press C to open a rift)', '#c99bff'); drawRiftChip(); }
+  function drawRiftChip() { const c = $('riftchip'); if (!c) return; c.style.display = riftShards > 0 ? '' : 'none'; c.innerHTML = '<b>Rift Shards &times;' + riftShards + '</b> <span>C</span>'; }
+  function openRift() {
+    if (activeEvent || riftShards <= 0 || player.dead) return;
+    riftShards--; drawRiftChip();
+    const ev = makeEvent('crift', player.pos.x, player.pos.z, null); ev.label.style.display = 'none';
+    const keys = Object.keys(CRIFTS); ev.kind = keys[Math.floor(Math.random() * keys.length)]; const c = CRIFTS[ev.kind];
+    ev.t = c.time; ev.spawnT = 0; ev.kills0 = kills; ev.state = 'active'; activeEvent = ev;
+    if (ev.kind === 'swarm') ev.ring.scale.setScalar(4);
+    if (ev.kind === 'duel') { noHeal = true; const a = Math.random() * 6.28;
+      ev.elite = spawnEnemy(player.pos.x + Math.cos(a) * 6, player.pos.z + Math.sin(a) * 6, { elite: true, onDeath: () => endRift(ev, true) }); ev.elite.maxHp = ev.elite.hp = Math.round(ev.elite.maxHp * 1.5); }
+    if (ev.kind === 'cursed') { ev.saved = [S.move, S.dmg]; S.move *= 0.7; S.dmg *= 0.5; }
+    $('objective').style.display = 'block'; popup('RIFT: ' + c.name.toUpperCase(), '#c99bff'); shake(0.25, 0.3);
+  }
+  function endRift(ev, success) {
+    if (ev.state === 'done') return;
+    noHeal = false; if (ev.saved) { S.move = ev.saved[0]; S.dmg = ev.saved[1]; }
+    if (ev.elite && !ev.elite.dead) ev.elite.onDeath = null;
+    ev.state = 'done'; activeEvent = null; $('objective').style.display = 'none';
+    scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1);
+    if (!success) return popup('Rift failed', '#ff9b8a');
+    const big = ev.kind === 'cursed' ? 2 : 1, roll = Math.random();
+    if (roll < 0.45) { popup('Rift cleared! Pick an item', '#c99bff'); openChest(); }
+    else if (roll < 0.75) { coins += 40 * big; popup('Rift cleared! +' + 40 * big + ' Gold', '#ffd23f'); }
+    else { meta.shards += 15 * big; writeMeta(); popup('Rift cleared! +' + 15 * big + ' Shards', '#9fe8ff'); }
+  }
+  function updateRift(ev, dt) {
+    const c = CRIFTS[ev.kind], inRing = Math.hypot(ev.grp.position.x - player.pos.x, ev.grp.position.z - player.pos.z) < 6.2;
+    let text = '';
+    if (ev.kind === 'swarm') {
+      if (!inRing) ev.t += dt; ev.spawnT -= dt; if (ev.spawnT <= 0) { spawnAroundPlayer(); ev.spawnT = 0.8; }
+      text = 'Rift: survive inside the ring ' + Math.ceil(ev.t) + 's' + (inRing ? '' : '  (OUTSIDE: timer paused)');
+      if (ev.t <= 0) return endRift(ev, true);
+    } else if (ev.kind === 'duel') {
+      text = 'Rift: defeat the elite, no healing (' + Math.ceil(ev.t) + 's)';
+      if (ev.t <= 0) return endRift(ev, false);
+    } else {
+      ev.spawnT -= dt; if (ev.spawnT <= 0) { spawnAroundPlayer(); ev.spawnT = 0.5; }
+      const done = kills - ev.kills0;
+      text = 'Rift: ' + (ev.kind === 'cursed' ? 'CURSED (slow, half damage): ' : '') + 'defeat ' + c.goal + ' enemies ' + done + ' / ' + c.goal + ' (' + Math.ceil(ev.t) + 's)';
+      if (done >= c.goal) return endRift(ev, true);
+      if (ev.t <= 0) return endRift(ev, false);
+    }
+    $('objective').textContent = text;
+  }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
@@ -946,8 +1003,10 @@
     }
     $('prompt').style.display = near ? 'block' : 'none';
     if (near) { $('prompt').textContent = 'Press F: ' + (near.quest ? 'Quest — ' : '') + EVENT_TYPES[near.type].name + (near.type === 'chest' ? ' (' + (near.free ? 'free' : chestCost() + ' Gold') + ')' : ''); if (tapped('interact')) startEvent(near); }
+    if (tapped('riftShard') && inGame) openRift();
     const ev = activeEvent; if (!ev) return;
     ev.t -= dt;
+    if (ev.type === 'crift') return updateRift(ev, dt);
     const inCircle = Math.hypot(ev.grp.position.x - player.pos.x, ev.grp.position.z - player.pos.z) < 4;
     let text = '';
     if (ev.type === 'hunt') {
@@ -1102,7 +1161,7 @@
   }
   function enemiesNear(x, z, r) { return enemies.filter(e => !e.dead && Math.hypot(e.g.position.x - x, e.g.position.z - z) < r); }
   function nearestFrom(x, z, maxD, skip) { let b = null; for (const e of enemies) { if (e.dead || e === skip) continue; const d = Math.hypot(e.g.position.x - x, e.g.position.z - z); if (d <= maxD && (!b || d < b.d)) b = { e, d }; } return b; }
-  function heal(n) { if (n <= 0 || player.dead) return; player.hp = Math.min(player.maxHp, player.hp + n); }
+  function heal(n) { if (n <= 0 || player.dead || noHeal) return; player.hp = Math.min(player.maxHp, player.hp + n); }
   function updateKrill(dt) {
     for (let i = kEnts.length - 1; i >= 0; i--) { castMul = kEnts[i].mul || 1; const keep = kEnts[i].update(dt); castMul = 1; if (keep === false) { kEnts[i].dispose(); kEnts.splice(i, 1); } }
   }
@@ -2156,6 +2215,7 @@
   let chestsOpened = 0;
   const chestCost = () => Math.round((15 + chestsOpened * 12) * Math.max(0.5, 1 - S.luck / 200)); // Luck makes chests cheaper (down to half price)
   function openChest() {
+    if (Math.random() < 0.3) gainRiftShard();
     const a = rollItem(), b = rollItem([a]), c = rollItem([a, b]);
     const offers = [a, b, c].filter(Boolean).map(it => ({ it }));
     if (!offers.length) return popup('Nothing left to find', '#ddd');
@@ -2182,6 +2242,7 @@
   ];
   let firstEliteDropped = false, alphaT = 100, supplyT = 75, merchantT = 110;
   function onEnemyKilled(e) {
+    if (e.golden || (e.elite && !e.boss && Math.random() < 0.3)) gainRiftShard();
     if (e.elite && !firstEliteDropped) { firstEliteDropped = true; spawnEventNear('chest', 1.5, { free: true }); popup('The elite dropped a chest!', '#f5d76e'); }
     if (e.alpha) {
       const ev = makeEvent('capture', e.g.position.x, e.g.position.z, null); ev.life = 12; ev.passive = e.alphaPassive; ev.alphaName = e.alphaName; ev.etype = e.type;
@@ -2384,7 +2445,7 @@
     $('set-aim').onchange = () => { SETTINGS.autoAim = $('set-aim').checked; saveSettings(); };
     $('set-auto').querySelectorAll('input[data-k]').forEach(i => i.onchange = () => { SETTINGS.auto[i.dataset.k] = i.checked; saveSettings(); });
     const kn = c => c.replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('Key', '').replace('Mouse0', 'Left click').replace('Mouse2', 'Right click');
-    const acts = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Manual attack', parry: 'Parry', skill4: 'Move 3', skill5: 'Move 4', dodge: 'Dodge', jump: 'Jump (hold to glide)', slide: 'Slide', aim: 'Toggle auto-aim', interact: 'Interact', skill1: 'Skill Q', skill2: 'Skill E', skill3: 'Ultimate' };
+    const acts = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Manual attack', parry: 'Parry', skill4: 'Move 3', skill5: 'Move 4', dodge: 'Dodge', jump: 'Jump (hold to glide)', slide: 'Slide', aim: 'Toggle auto-aim', interact: 'Interact', riftShard: 'Open rift (Rift Shard)', skill1: 'Skill Q', skill2: 'Skill E', skill3: 'Ultimate' };
     $('set-keys').innerHTML = Object.keys(acts).map(a => '<div class="pr"><span>' + acts[a] + '</span><button class="kb" data-a="' + a + '">' + KEYS[a].map(kn).join(' / ') + '</button></div>').join('');
     $('set-keys').querySelectorAll('.kb').forEach(b => b.onclick = () => {
       b.textContent = 'Press a key...';
@@ -2396,7 +2457,7 @@
     $('settings').style.display = 'flex';
   };
   $('set-close').onclick = () => $('settings').style.display = 'none';
-  try { const k = JSON.parse(localStorage.getItem('multiverseSurvivorsKeys')); if (k) { for (const a in k) if (KEYS[a]) KEYS[a] = k[a]; if (!k.jump) KEYS.dodge = KEYS.dodge.filter(c => c !== 'Space').concat(KEYS.dodge.includes('KeyC') ? [] : ['KeyC']); } } catch (e) {}
+  try { const k = JSON.parse(localStorage.getItem('multiverseSurvivorsKeys')); if (k) { for (const a in k) if (KEYS[a]) KEYS[a] = k[a]; if (!k.jump) KEYS.dodge = KEYS.dodge.filter(c => c !== 'Space'); KEYS.dodge = KEYS.dodge.filter(c => c !== 'KeyC'); if (!k.riftShard) KEYS.riftShard = ['KeyC']; } } catch (e) {}
   try { const q = JSON.parse(sessionStorage.getItem('multiverseQuickStart')); if (q) { sessionStorage.removeItem('multiverseQuickStart'); if (q.diff <= meta.diffUnlocked) { diff = q.diff; drawDiffs(); } if (q.mapIdx <= meta.mapsUnlocked) { mapIdx = q.mapIdx; MAP = MAPS[mapIdx]; drawMaps(); }
     const card = document.querySelector('.sn[data-n="' + q.fighter + '"]'); if (card) card.click();
     setTimeout(() => { const b = document.querySelector('.modebtn[data-mode="' + q.mode + '"]'); if (b) b.click(); }, 0); } } catch (e) {}
