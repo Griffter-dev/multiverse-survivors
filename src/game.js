@@ -270,7 +270,7 @@
     if (!opts.boss && MAP.tint) { pm.userData.base = MAP.tint.slice(); pm.color.setRGB(MAP.tint[0], MAP.tint[1], MAP.tint[2]); }
     g.add(plane); g.position.set(x, 0, z); scene.add(g);
     const bar = document.createElement('div'); bar.className = 'ebar'; bar.innerHTML = '<i></i><b></b>'; document.body.appendChild(bar);
-    const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60));
+    const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60) * (tower ? tower.hp * (1 + 0.12 * (tower.floor - 1)) : 1));
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
     { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
@@ -435,7 +435,7 @@
   }
   function hurtPlayer(d, src) {
     if (player.cleverT > 0) { popup('TOO CLEVER', '#9fd3ff'); return; }
-    d = d * DIFFS[diff].dmg * strikeMul; strikeMul = 1;
+    d = d * DIFFS[diff].dmg * strikeMul * (tower ? tower.taken : 1); strikeMul = 1;
     d = Math.max(1, Math.round(d * (1 - Math.min(0.6, S.armor))));
     if (src && S.thorns) hurtEnemy(src, Math.round(S.thorns), '#c9b6ff');
     if (player.hp - d <= 0 && S.revive > 0) { S.revive--; player.hp = Math.round(player.maxHp * 0.35); popup('REVIVED', '#97c459'); player.iframeT = 1.5; removeItemById('revive'); return; }
@@ -580,7 +580,7 @@
         e.mat.emissive.setHex(e.flash > 0 ? 0x555555 : 0x000000);
         if (e.slowT > 0) e.slowT -= dt; if (e.dragged > 0) e.dragged -= dt;
         if (disabled(e)) { /* stunned, asleep, frozen or shocked: can't move or attack */ }
-        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
+        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (tower ? tower.spd : 1) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
         else if (e.t <= 0 && !player.dead) { e.state = 'windup'; e.t = e.windup || T.enemyWindup; e.kind = Math.random() < (e.boss ? 0.5 : 0.7) ? 'yellow' : 'red'; }
       } else if (e.state === 'windup') {
         if (disabled(e)) { e.state = 'chase'; e.t = 0.6; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); continue; }
@@ -714,6 +714,7 @@
     for (const e of enemies) if (e.summoner && !e.dead) { e.sumT = (e.sumT || 4) - dt; if (e.sumT <= 0) { e.sumT = 4; for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28; if (!blockedAt(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2)) spawnEnemy(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2); } } }
     if (S.regen > 0 && !player.dead) player.hp = Math.min(player.maxHp, player.hp + S.regen * dt);
     zoneTime += dt;
+    if (mode === 'tower') updateTower();
     const lastZone = inShrine();
     if (mode === 'normal' && !lastZone) {
       checkForge();
@@ -730,7 +731,7 @@
     }
     if (bossRef && !bossRef.dead) { $('bossbar').style.display = 'block'; $('bossfill').style.width = (bossRef.hp / bossRef.maxHp * 100) + '%'; }
     else $('bossbar').style.display = 'none';
-    const cap = Math.round(Math.min(T.maxEnemies, T.startCap + zone * 6 + Math.floor(zoneTime / 60 * T.capPerMin)) * Math.min(1.5, DIFFS[diff].spawn));
+    const cap = Math.round(Math.min(T.maxEnemies, T.startCap + zone * 6 + Math.floor(zoneTime / 60 * T.capPerMin)) * Math.min(1.5, DIFFS[diff].spawn)) + (tower ? 4 + tower.cap + tower.floor : 0);
     spawnT -= dt;
     if (spawnT <= 0 && enemies.length < cap) { spawnAroundPlayer(); if (runTime > 60) spawnAroundPlayer(); spawnT = Math.max(0.5, T.spawnEvery - runTime / 120) / DIFFS[diff].spawn; }
     // XP shards: magnet + pickup
@@ -950,6 +951,54 @@
     }
     $('objective').textContent = text;
   }
+
+  // ---------- Tower mode (PokeBonk-style climb) ----------
+  // Short arena floors: defeat the floor's enemies, then pick 1 of 2 curses. Curses stack; Shards grow every floor.
+  // Every 5th floor has a champion elite. Shards earned on the climb are kept when the run ends.
+  let tower = null;
+  const CURSES = [
+    { id: 'swift', name: 'Swift Foes', desc: 'Enemies move 20% faster', fx: t => t.spd *= 1.2 },
+    { id: 'tough', name: 'Thick Hides', desc: 'Enemies have 25% more HP', fx: t => t.hp *= 1.25 },
+    { id: 'frail', name: 'Frail', desc: 'You take 15% more damage', fx: t => t.taken *= 1.15 },
+    { id: 'famine', name: 'Famine', desc: 'All healing is halved', fx: t => t.heal *= 0.5 },
+    { id: 'dim', name: 'Dim Lessons', desc: 'You gain 20% less XP', fx: t => { S.xpMul *= 0.8; } },
+    { id: 'champ', name: 'Champions', desc: '+1 elite on every floor', fx: t => t.elites++ },
+    { id: 'horde', name: 'Horde', desc: 'More enemies at once', fx: t => t.cap += 6 },
+  ];
+  function clearField() { for (const e of enemies) { e.bar.remove(); scene.remove(e.g); } enemies.length = 0; for (const ev of events.slice()) { scene.remove(ev.grp); ev.label.remove(); } events.length = 0; activeEvent = null; }
+  function startTower() { tower = { floor: 1, hp: 1, spd: 1, taken: 1, heal: 1, elites: 0, cap: 0, shards: 0, curses: [] }; towerFloor(); }
+  function towerFloor() {
+    clearField();
+    const theme = WTHEME[MAP.id] || WTHEME.desert; buildWorld(theme, 700 + tower.floor * 13 + mapIdx * 31, true);
+    player.pos.set(0, groundY(0, ARENA * 0.45), ARENA * 0.45); player.y = 0; player.vy = 0;
+    tower.goal = 8 + tower.floor * 3; tower.k0 = kills; tower.champ = null; tower.done = false;
+    const elites = tower.elites + (tower.floor % 5 === 0 ? 1 : 0);
+    for (let k = 0; k < elites; k++) { const a = Math.random() * 6.28, e = spawnEnemy(Math.cos(a) * 10, Math.sin(a) * 10, { elite: true }); if (tower.floor % 5 === 0 && k === 0) { e.maxHp = e.hp = e.maxHp * 3; e.g.scale.setScalar(2); e.baseScale = 2; e.nameTxt = e.bar.querySelector('b').textContent = 'Floor ' + tower.floor + ' Champion'; tower.champ = e; } }
+    $('mapname').textContent = MAP.name + ' Tower · Floor ' + tower.floor; $('objective').style.display = 'block';
+    popup('FLOOR ' + tower.floor + (tower.floor % 5 === 0 ? ': CHAMPION' : ''), '#c9b6ff');
+  }
+  function updateTower() {
+    if (!tower || tower.done) return;
+    const done = kills - tower.k0, champOk = !tower.champ || tower.champ.dead;
+    $('objective').textContent = 'Floor ' + tower.floor + ': defeat ' + Math.min(done, tower.goal) + ' / ' + tower.goal + (tower.champ && !tower.champ.dead ? ' and the Champion' : '') + (tower.curses.length ? '  ·  Curses: ' + tower.curses.length : '');
+    if (done >= tower.goal && champOk) {
+      tower.done = true; const gain = 5 * tower.floor; tower.shards += gain;
+      popup('FLOOR CLEARED! +' + gain + ' Shards', '#9fe8ff');
+      setTimeout(towerCursePick, 700);
+    }
+  }
+  function towerCursePick() {
+    paused = true; document.exitPointerLock();
+    const pool = CURSES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+    $('forgebox').innerHTML = '<h2>Floor ' + tower.floor + ' cleared</h2><p>Climb higher: choose a curse. Curses stack for the rest of the climb. (' + tower.shards + ' Shards banked)</p><div class="fgo">'
+      + pool.map((c, i) => '<button data-c="' + i + '"><b>' + c.name + '</b><small>' + c.desc + '</small></button>').join('') + '</div>';
+    $('forgebox').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const c = pool[+b.dataset.c]; c.fx(tower); tower.curses.push(c.id);
+      $('forge').style.display = 'none'; paused = false; clock.getDelta(); down.clear();
+      tower.floor++; meta.towerBest = Math.max(meta.towerBest || 0, tower.floor - 1); writeMeta(); towerFloor();
+    });
+    $('forge').style.display = 'flex';
+  }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
@@ -1161,7 +1210,7 @@
   }
   function enemiesNear(x, z, r) { return enemies.filter(e => !e.dead && Math.hypot(e.g.position.x - x, e.g.position.z - z) < r); }
   function nearestFrom(x, z, maxD, skip) { let b = null; for (const e of enemies) { if (e.dead || e === skip) continue; const d = Math.hypot(e.g.position.x - x, e.g.position.z - z); if (d <= maxD && (!b || d < b.d)) b = { e, d }; } return b; }
-  function heal(n) { if (n <= 0 || player.dead || noHeal) return; player.hp = Math.min(player.maxHp, player.hp + n); }
+  function heal(n) { if (tower) n *= tower.heal; if (n <= 0 || player.dead || noHeal) return; player.hp = Math.min(player.maxHp, player.hp + n); }
   function updateKrill(dt) {
     for (let i = kEnts.length - 1; i >= 0; i--) { castMul = kEnts[i].mul || 1; const keep = kEnts[i].update(dt); castMul = 1; if (keep === false) { kEnts[i].dispose(); kEnts.splice(i, 1); } }
   }
@@ -1428,8 +1477,8 @@
     document.documentElement.style.setProperty('--ac', col);
     $('pname').textContent = fighter; $('psin').textContent = sinName;
     $('pimg').src = charPortrait(fighter);
-    $('modetag').textContent = (mode === 'endless' ? 'Endless' : 'Normal') + ' · ' + DIFFS[diff].name;
-    $('mapname').textContent = MAP.name + ' · ' + MAP.zones[zone].name;
+    $('modetag').textContent = (mode === 'endless' ? 'Endless' : mode === 'tower' ? 'Tower' : 'Normal') + ' · ' + DIFFS[diff].name;
+    if (!tower) $('mapname').textContent = MAP.name + ' · ' + MAP.zones[zone].name;
     if (!hudReady) { hudReady = true; streak = 0; streakT = 0; coins = 0; lastKills = kills; applyLab(); } renderItems(); renderSupports();
   }
   function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 2.5; }
@@ -1454,13 +1503,13 @@
     $('plv').textContent = 'Lv ' + level; $('lvl2').textContent = level;
     const rc = runTime; $('runclock').textContent = Math.floor(rc / 60) + ':' + String(Math.floor(rc % 60)).padStart(2, '0') + '.' + Math.floor(rc * 10 % 10);
     const lz = inShrine();
-    $('timer').textContent = mode === 'endless' || lz ? fmtTime(runTime) : fmtTime(Math.max(0, ZONE_TIME - zoneTime));
+    $('timer').textContent = mode !== 'normal' || lz ? fmtTime(runTime) : fmtTime(Math.max(0, ZONE_TIME - zoneTime));
     $('zonetag').textContent = inShrine() ? 'Shrine' : 'Zone ' + (zone + 1) + '/' + ZONES();
     // Event timer: boss countdown in Normal, otherwise the nearest event.
     let nm = '', tt = '';
-    if (mode !== 'endless' && portalOpen) { nm = 'Portal open'; tt = 'F'; }
-    else if (mode !== 'endless' && guardian && !guardian.dead) { nm = 'Guardian'; tt = Math.ceil(guardian.hp / guardian.maxHp * 100) + '%'; }
-    else if (mode !== 'endless' && !lz) { nm = 'Guardian wakes'; tt = Math.ceil((ZONE_TIME - zoneTime) / 60) + ' min'; }
+    if (mode === 'normal' && portalOpen) { nm = 'Portal open'; tt = 'F'; }
+    else if (mode === 'normal' && guardian && !guardian.dead) { nm = 'Guardian'; tt = Math.ceil(guardian.hp / guardian.maxHp * 100) + '%'; }
+    else if (mode === 'normal' && !lz) { nm = 'Guardian wakes'; tt = Math.ceil((ZONE_TIME - zoneTime) / 60) + ' min'; }
     else if (bossRef && !bossRef.dead) { nm = 'Boss fight'; tt = Math.ceil(bossRef.hp / bossRef.maxHp * 100) + '%'; }
     $('evname').textContent = nm; $('evt').textContent = tt;
     $('evtimer').style.display = nm ? 'flex' : 'none';
@@ -1625,8 +1674,8 @@
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); placeEvents();
-    mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
+    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); mode = b.dataset.mode; if (mode !== 'tower') placeEvents();
+    if (mode === 'normal') placeAltar(); if (mode === 'tower') startTower(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
 
@@ -2379,8 +2428,9 @@
     if (fighter === 'Krillion') { meta.krill = meta.krill || {}; meta.krill.kills = (meta.krill.kills || 0) + kills; if (won) meta.krill.wins = (meta.krill.wins || 0) + 1; if (zone >= 2) meta.krill.zone3 = 1; meta.krill.streak = Math.max(meta.krill.streak || 0, bestStreak); checkSkinGoals(); }
     if (won && mode === 'normal' && diff === meta.diffUnlocked && diff < DIFFS.length - 1) { meta.diffUnlocked++; setTimeout(() => popup(DIFFS[diff + 1].name + ' difficulty unlocked!', '#ff9b40'), 600); }
     checkAch(true);
-    meta.shards += earned; writeMeta();
-    const t = ' · +' + earned + ' Shards (' + meta.shards + ' total)';
+    const towerBonus = tower ? tower.shards : 0;
+    meta.shards += earned + towerBonus; writeMeta();
+    const t = (tower ? ' · Tower floor ' + tower.floor : '') + ' · +' + (earned + towerBonus) + ' Shards (' + meta.shards + ' total)';
     if (won) $('winstats').textContent += t; else $('stats').textContent += t;
   }
   // Archive: block items you don't want in chests or the merchant. 1 slot to start, buy more with Shards (max 5).
