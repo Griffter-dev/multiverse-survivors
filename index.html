@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MultiverseBonk</title>
+<title>NeXverse</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:monospace;color:#e8e2d6;user-select:none}
@@ -163,15 +163,76 @@ body.th-neutral .cut,body.th-neutral .sl{clip-path:none!important;border-radius:
 #labups,#labitems,#labach{max-height:55vh}
 #skinrow .pbt{font-size:12px;padding:4px 10px}#skinrow .pbt[disabled]{opacity:.45}#diffs .pbt{font-size:13px;padding:6px 14px}#diffs .pbt[disabled]{opacity:.45;cursor:default}
 #maps .pbt{font-size:13px;padding:6px 14px}#maps .pbt[disabled]{opacity:.45;cursor:default}
+
+/* ---- Main menu (home) ---- */
+#home{position:fixed;inset:0;z-index:12;font-family:'Trebuchet MS',Verdana,sans-serif;color:#fff;pointer-events:none;background:radial-gradient(ellipse at 50% 120%,rgba(20,10,40,0) 40%,rgba(20,10,40,.55) 100%)}
+#home>*{pointer-events:auto}
+#hlogo{position:absolute;left:3vw;top:3vh;font-weight:900;font-size:clamp(34px,5.4vw,84px);letter-spacing:-1px;line-height:1;transform:rotate(-3deg);text-shadow:0 5px 0 #1a1036,0 0 18px rgba(140,80,255,.6);-webkit-text-stroke:3px #1a1036;paint-order:stroke fill}
+#hlogo .lg1{color:#fff}#hlogo .lg2{color:#a35cff;font-size:1.18em}
+#hlogo .orb{position:absolute;left:-2%;top:18%;width:104%;height:70%;border:5px solid #4fb6ff;border-radius:50%;transform:rotate(-8deg);opacity:.7;z-index:-1}
+#htop{position:absolute;right:1.5vw;top:2vh;display:flex;gap:8px;align-items:center}
+.hbar{display:flex;align-items:center;gap:10px;background:rgba(18,14,44,.92);border:2px solid #2d2560;border-radius:30px;padding:5px 18px 5px 5px;font-size:18px}
+.hbar img{width:46px;height:46px;border-radius:50%;border:3px solid #4f8cff;background:#241c4a;image-rendering:pixelated;object-fit:cover}
+.hsep{width:2px;height:26px;background:#3a3270}
+.ic{width:20px;height:20px;display:inline-block}.ic.gem{background:#a35cff;transform:rotate(45deg) scale(.8);border-radius:3px}.ic.coin{background:#f5b82e;border-radius:50%;box-shadow:inset 0 0 0 3px #c98a12}.ic.team{background:#6aa7ff;border-radius:50% 50% 30% 30%}
+.hsq{width:54px;height:54px;border-radius:12px;background:rgba(18,14,44,.92);border:2px solid #2d2560;color:#fff;font-size:24px;cursor:pointer;position:relative}
+.hsq em{position:absolute;right:-6px;top:-6px;background:#e63946;border-radius:50%;width:20px;height:20px;font:bold 12px sans-serif;line-height:20px;font-style:normal}
+#hleft{position:absolute;left:3vw;top:36vh;width:min(28vw,420px);display:flex;flex-direction:column;gap:10px}
+#hplay{height:clamp(60px,10vh,96px);border-radius:16px;border:3px solid #c9a7ff;background:#7b2ff2;color:#fff;font:900 clamp(28px,3.4vw,52px) 'Trebuchet MS',sans-serif;cursor:pointer;box-shadow:0 6px 0 #3d1580;display:flex;align-items:center;justify-content:center;gap:24px}
+#hplay span{font-size:.8em}#hplay:hover{filter:brightness(1.15)}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hgrid button{height:clamp(58px,10vh,96px);border-radius:12px;background:#1e1c3a;border:2px solid #2f2a5a;color:#fff;font:bold clamp(13px,1.2vw,18px) 'Trebuchet MS',sans-serif;cursor:pointer;box-shadow:0 4px 0 #0f0d24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.hgrid button i{font-style:normal;font-size:clamp(22px,2.2vw,34px)}.hgrid button:hover{background:#2a2752}
+#hevent{display:flex;align-items:center;gap:14px;background:#2a1260;border:3px solid #7b2ff2;border-radius:14px;padding:10px 14px;color:#fff;cursor:pointer;text-align:left;margin-top:6px}
+#hevent b{display:block;color:#ffcf3a;font-size:clamp(15px,1.4vw,22px)}#hevent small{font-size:clamp(13px,1.1vw,17px)}#hevent em{margin-left:auto;font-style:normal;font-size:30px}
+.evorb{width:56px;height:56px;border-radius:50%;border:5px solid #a35cff;box-shadow:inset 0 0 12px #a35cff;flex:none}
+#hstage{position:absolute;left:44vw;top:22vh;width:40vw;height:68vh}
+#hchar{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);image-rendering:pixelated;z-index:2}
+#hped{position:absolute;left:50%;bottom:14%;width:58%;height:16%;transform:translateX(-50%);border-radius:50%;background:#5b4f78;box-shadow:inset 0 -14px 0 #3e3558,0 10px 24px rgba(0,0,0,.4)}
+#hname{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);background:#16132e;border:2px solid #2f2a5a;border-radius:10px;padding:6px 34px;font:bold clamp(18px,1.8vw,28px) 'Trebuchet MS',sans-serif;z-index:3}
+.harr{position:absolute;top:42%;width:54px;height:70px;border-radius:12px;background:rgba(18,14,44,.92);border:2px solid #2f2a5a;color:#fff;font-size:44px;cursor:pointer;z-index:3}
+#hprev{left:6%}#hnext{right:6%}
+#hdots{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:10px}
+#hdots i{width:16px;height:16px;border-radius:50%;background:#3a3466;border:2px solid #6a62a8}#hdots i.on{background:#a35cff;border-color:#d3b5ff}
+#htoast{position:absolute;left:50%;top:14vh;transform:translateX(-50%);background:rgba(18,14,44,.95);border:2px solid #7b2ff2;border-radius:12px;padding:10px 20px;font-size:18px;opacity:0;transition:opacity .3s;pointer-events:none}
+#menu{background:rgba(12,10,26,.88)!important}#menu h1{color:#c9a7ff!important}
+#mback{position:absolute;left:20px;top:16px}
+@keyframes hidle{from{background-position:0 0}to{background-position:100% 0}}
+body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body.onmenu #tools,body.onmenu #xpbg,body.onmenu #quest,body.onmenu #prompt,body.onmenu #objective{display:none!important}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#141019">
 <link rel="icon" href="/icon-192.png">
 </head>
-<body>
+<body class="onmenu">
 
 <div id="levelup"><h1 id="lutitle">LEVEL UP</h1><div id="cards"></div><div style="color:#b9a98c">Click a card or press 1, 2 or 3</div></div>
-<div id="menu"><h1>MULTIVERSEBONK</h1><div id="menutitle" style="color:#b9a98c">Choose your character</div><div id="fighters"></div>
+<div id="home">
+ <div id="hlogo"><span class="lg1">Ne</span><span class="lg2">X</span><span class="lg1">verse</span><i class="orb"></i></div>
+ <div id="htop">
+  <div class="hbar"><img id="havatar"><b>Guest</b><span class="hsep"></span><i class="ic gem"></i><b id="hshards">0</b><span class="hsep"></span><i class="ic coin"></i><b id="hgold">0</b><span class="hsep"></span><i class="ic team"></i><b id="howned">1/9</b></div>
+  <button class="hsq" id="hmail" title="Mail">&#9993;<em>3</em></button><button class="hsq" id="hcomm" title="Community">&#128172;</button>
+ </div>
+ <div id="hleft">
+  <button id="hplay"><span>&#9654;</span>Play</button>
+  <div class="hgrid">
+   <button data-h="chars"><i>&#128101;</i>Characters</button><button data-h="shop"><i>&#128722;</i>Shop</button>
+   <button data-h="lab"><i>&#9879;</i>Lab</button><button data-h="ach"><i>&#127942;</i>Achievements</button>
+   <button data-h="codex"><i>&#128220;</i>Codex</button><button data-h="settings"><i>&#9881;</i>Settings</button>
+  </div>
+  <button id="hevent"><i class="evorb"></i><span><b>Event: Portal Rush</b><small>&#9201; Ends in 2d 3h</small></span><em>&#8250;</em></button>
+ </div>
+ <div id="hstage">
+  <button class="harr" id="hprev">&#8249;</button>
+  <div id="hchar"></div>
+  <button class="harr" id="hnext">&#8250;</button>
+  <div id="hped"></div>
+  <div id="hname">Krillion</div>
+  <div id="hdots"></div>
+ </div>
+ <div id="htoast"></div>
+</div>
+<div id="menu"><button id="mback" class="sl pbt">&#8249; Back</button><h1>NEXVERSE</h1><div id="menutitle" style="color:#b9a98c">Choose your character</div><div id="fighters"></div>
 <div id="skinrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#b9a98c"></div><div style="color:#b9a98c;margin-top:10px">Map</div><div id="maps" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Difficulty</div><div id="diffs" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Choose a mode</div>
 <div><button class="modebtn" data-mode="normal">Normal<small>3 zones: survive until the portal opens, then beat the boss</small></button><button class="modebtn" data-mode="endless">Endless<small>No end. How long can you last?</small></button></div><button id="labbtn" class="modebtn" style="background:#2a1f15">Lab<small>Spend Shards on permanent upgrades</small></button><button id="devunlock" style="display:none">dev: unlock all Characters</button></div>
 <div id="win"><h1 id="wintitle">RUN CLEARED</h1><div id="winstats" style="font-size:18px"></div><button id="again">Back to home</button></div>

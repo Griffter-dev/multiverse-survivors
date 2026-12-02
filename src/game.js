@@ -1,4 +1,4 @@
-// MultiverseBonk — Milestone 5 (part 1): menu, Normal/Endless modes, Boss boss. Milestone 4: combat, waves, XP, upgrades, clash, map events and Character quests.
+// NeXverse — Milestone 5 (part 1): menu, Normal/Endless modes, Boss boss. Milestone 4: combat, waves, XP, upgrades, clash, map events and Character quests.
 (function () {
   // ---------- Settings (tune here) ----------
   const KEYS = {
@@ -1360,16 +1360,64 @@
       const note = OPEN_CHARS.includes(n) ? 'new' : isPlaceholder(n) ? 'placeholder' : firstTime && STARTERS.includes(n) ? (playable ? 'starter' : 'starter — art coming') : !save.unlocked.includes(n) ? 'locked — quest' : playable ? 'ready' : 'art coming';
       return '<div class="sn' + (n === chosen ? ' sel' : '') + (ok ? ' ok' : ' off') + '" data-n="' + n + '">' + n + '<small>' + note + '</small></div>';
     }).join('');
-    document.querySelectorAll('.sn.ok').forEach(d => d.onclick = () => { chosen = d.dataset.n; drawMenu(); });
+    document.querySelectorAll('.sn.ok').forEach(d => d.onclick = () => { chosen = d.dataset.n; drawMenu(); if (typeof drawHome === 'function') drawHome(); });
     if (chosen && typeof drawSkinPicker === 'function') setTimeout(() => drawSkinPicker(chosen), 0);
   }
   drawMenu();
+
+  // ---------- Main menu (home) ----------
+  // The live 3D world slowly turns behind the menu; the middle shows the characters you own, one at a time.
+  let homePanel = null;
+  const owned = () => ROSTER.filter(n => PLAYABLE.includes(n) && (isOpen(n) || (save.unlocked.length === 0 && STARTERS.includes(n))));
+  function htoast(t) { $('htoast').textContent = t; $('htoast').style.opacity = 1; clearTimeout(htoast.t); htoast.t = setTimeout(() => $('htoast').style.opacity = 0, 1800); }
+  function charPreview(n) {
+    const set = spritesOf(n), def = FIGHTER_DEFS[n] || PLACEHOLDER_DEF, frames = ANIM.idle.n;
+    const scale = Math.min(3, (innerHeight * 0.34) / def.cell[1]);
+    const el = $('hchar');
+    el.style.width = def.cell[0] * scale + 'px'; el.style.height = def.cell[1] * scale + 'px';
+    el.style.background = 'url(' + set.idle + ') 0 0 / ' + (frames * 100) + '% 100% no-repeat';
+    el.style.filter = isPlaceholder(n) ? 'drop-shadow(0 0 0 ' + metaOf(n).color + ') sepia(1) hue-rotate(-30deg) saturate(3)' : '';
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = 'hidle ' + (frames / 6) + 's steps(' + frames + ', jump-none) infinite';
+  }
+  function drawHome() {
+    const list = owned(); if (!list.includes(chosen)) chosen = list[0];
+    $('hname').textContent = chosen; charPreview(chosen);
+    $('hdots').innerHTML = list.map(n => '<i class="' + (n === chosen ? 'on' : '') + '"></i>').join('');
+    $('havatar').src = (typeof PORTRAITS !== 'undefined' && PORTRAITS[chosen]) || (chosen === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || PLACEHOLDER_PORTRAIT;
+    $('hshards').textContent = metaSafe().shards || 0; $('hgold').textContent = 0; $('howned').textContent = list.length + '/' + ROSTER.length;
+  }
+  function cycle(d) { const list = owned(); const i = list.indexOf(chosen); chosen = list[(i + d + list.length) % list.length]; drawHome(); drawMenu(); }
+  $('hprev').onclick = () => cycle(-1); $('hnext').onclick = () => cycle(1);
+  function openPanel(which) { // the old menu screen is now two sub-pages: Play (map/difficulty/mode) and Characters
+    homePanel = which; $('home').style.display = 'none'; $('menu').style.display = 'flex';
+    const chars = which === 'chars';
+    for (const id of ['menutitle', 'fighters', 'skinrow']) $(id).style.display = chars ? '' : 'none';
+    document.querySelectorAll('#menu > div:not(#fighters):not(#skinrow):not(#menutitle), #labbtn').forEach(e => e.style.display = chars ? 'none' : '');
+    $('menu').querySelector('h1').textContent = chars ? 'Characters' : 'Play';
+    $('labbtn').style.display = 'none'; // the Lab has its own button on the home screen
+  }
+  function closePanel() { $('menu').style.display = 'none'; $('home').style.display = 'block'; homePanel = null; drawHome(); }
+  $('mback').onclick = closePanel;
+  $('hplay').onclick = () => openPanel('play');
+  document.querySelectorAll('.hgrid button').forEach(b => b.onclick = () => {
+    const h = b.dataset.h;
+    if (h === 'chars') openPanel('chars');
+    else if (h === 'lab' || h === 'ach') $('labbtn').onclick();
+    else if (h === 'settings') $('pa-settings').onclick();
+    else htoast((h === 'shop' ? 'Shop' : 'Codex') + ' is coming soon');
+  });
+  $('hevent').onclick = () => htoast('Events are coming soon');
+  $('hmail').onclick = () => htoast('Mail is coming soon'); $('hcomm').onclick = () => htoast('Community links are coming soon');
+  $('menu').style.display = 'none';
+  // build the first map's world now so it shows behind the menu
+  try { applyZone(); } catch (e) {}
+  drawHome();
   $('devunlock').onclick = () => { save.unlocked = ROSTER.slice(); writeSave(); meta.mapsUnlocked = MAPS.length - 1; writeMeta(); drawMaps(); refreshQuest(); drawMenu(); };
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); for (const k of MOVE_KEYS) if (SKILLS[k]) S.lv[SKILLS[k].id] = 3; player.ult = 100; refreshQuest(); zone = 0; applyZone(); placeEvents();
-    mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; paused = false; clock.getDelta();
+    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; // start with your first move refreshQuest(); zone = 0; applyZone(); placeEvents();
+    mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
 
@@ -2035,6 +2083,13 @@
     const dt = Math.min(clock.getDelta(), 0.05);
     if (freezeT > 0) freezeT -= dt;
     else if (!paused) { if (!player.dead) runSystems(dt); update(dt); }
+    else if (!inGame) { // main menu: slowly circle the world behind the menu
+      camYaw += dt * 0.06; playerMesh.visible = false; shadow.visible = false;
+      const px = player.pos.x, pz = player.pos.z, py = groundY(px, pz);
+      camera.position.set(px + Math.sin(camYaw) * 16, py + 7, pz + Math.cos(camYaw) * 16); camera.lookAt(px, py + 1.5, pz);
+      for (const m of swayMats) { m.uniforms.time.value = clock.elapsedTime; }
+    }
+    if (inGame && !playerMesh.visible) { playerMesh.visible = true; shadow.visible = true; }
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
