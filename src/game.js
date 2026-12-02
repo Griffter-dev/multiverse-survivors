@@ -1398,10 +1398,10 @@
   }
   function closePanel() { $('menu').style.display = 'none'; $('home').style.display = 'block'; homePanel = null; drawHome(); }
   $('mback').onclick = closePanel;
-  $('hplay').onclick = () => openPanel('play');
+  $('hplay').onclick = () => openCsel('play');
   document.querySelectorAll('.hgrid button').forEach(b => b.onclick = () => {
     const h = b.dataset.h;
-    if (h === 'chars') openPanel('chars');
+    if (h === 'chars') openCsel('chars');
     else if (h === 'lab' || h === 'ach') $('labbtn').onclick();
     else if (h === 'settings') $('pa-settings').onclick();
     else htoast((h === 'shop' ? 'Shop' : 'Codex') + ' is coming soon');
@@ -1418,6 +1418,167 @@
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
     loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; /* start with your first move */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); placeEvents();
     mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
+  });
+
+
+
+  // ---------- Character select + map select (PokeBonk's League screen and Choose map screen) ----------
+  // Base stats (HP, Attack, Defense, Sp. Attack, Sp. Defense, Speed). Krillion's are a proposal until approved.
+  const STAT_NAMES = [['hp', 'HP'], ['atk', 'Attack'], ['def', 'Defense'], ['spa', 'Sp. Atk'], ['spd', 'Sp. Def'], ['spe', 'Speed']];
+  const BASE_STATS = {
+    'Krillion': { hp: 70, atk: 55, def: 60, spa: 85, spd: 65, spe: 90 },
+    'Character 1': { hp: 65, atk: 70, def: 55, spa: 90, spd: 70, spe: 80 },
+    'Character 2': { hp: 80, atk: 95, def: 70, spa: 45, spd: 60, spe: 75 },
+    'Character 3': { hp: 75, atk: 85, def: 75, spa: 60, spd: 70, spe: 65 },
+  };
+  const statsOf = n => BASE_STATS[n] || { hp: 70, atk: 70, def: 70, spa: 70, spd: 70, spe: 70 };
+  const portraitOf = n => (typeof PORTRAITS !== 'undefined' && PORTRAITS[n]) || (n === 'Krillion' && typeof KRILL_PORTRAIT !== 'undefined' && KRILL_PORTRAIT) || PLACEHOLDER_PORTRAIT;
+  const MAP_TAGS = { desert: [['Desert', '#e0a040'], ['Ruins', '#b07850'], ['Sand', '#d8c070']], ocean: [['Water', '#3fa0e8'], ['Beach', '#e8d08a'], ['Reef', '#3fd0b0']], city: [['Urban', '#8a8fa8'], ['Ruins', '#b07850'], ['Night', '#6a5acd']] };
+  let selFrom = 'play', csTab = 'sum', csFilter = 'all', csView = null, runMode = 'normal';
+  const scrOpen = id => $(id).style.display === 'block';
+  function hideScreens() { $('csel').style.display = 'none'; $('msel').style.display = 'none'; clearWalkers(); }
+  function openCsel(from) {
+    selFrom = from; csView = chosen; hideScreens(); $('home').style.display = 'none'; $('menu').style.display = 'none';
+    $('csel').style.display = 'block'; $('cs-go').firstChild.textContent = from === 'play' ? 'Choose! ' : 'Select ';
+    drawCsel();
+  }
+  function backHome() { hideScreens(); $('home').style.display = 'block'; drawHome(); try { applyZone(); } catch (e) {} }
+  function drawCsel() {
+    if ($('skinrow').parentElement.id === 'cs-skins') { $('skinrow').style.display = 'none'; $('menu').appendChild($('skinrow')); }
+    const n = csView, m = metaOf(n), st = statsOf(n), sk = skillsOf(n), ownedList = owned(), isOwned = ownedList.includes(n);
+    $('cs-card').style.setProperty('--cc', m.color);
+    $('cs-count').textContent = ownedList.length + '/' + ROSTER.length + ' owned';
+    $('cs-sub').innerHTML = '#' + String(ROSTER.indexOf(n) + 1).padStart(3, '0') + ' &middot; <span class="chip">' + (isPlaceholder(n) ? 'Placeholder' : 'Original') + '</span>';
+    $('cs-name').textContent = n;
+    $('cs-tags').innerHTML = '<span class="chip" style="background:rgba(0,0,0,.25)">' + m.tag + '</span>';
+    // Maturity: like PokeBonk, characters without forms still grow a step at Lv24 and Lv44 (+12% damage and HP)
+    const p = portraitOf(n);
+    $('cs-evol').textContent = 'Grows during a run (Maturity)';
+    $('cs-evo').innerHTML = '<img src="' + p + '"><span>&rsaquo;<br>Lv 24</span><img src="' + p + '" style="border-color:#ff9b40"><span>&rsaquo;<br>Lv 44</span><img src="' + p + '" style="border-color:#ff5ce0">';
+    previewSprite(n, $('cs-char'), innerHeight * 0.3);
+    drawRadar(st, m.color);
+    document.querySelectorAll('#cs-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === csTab));
+    $('cs-tabs').querySelector('[data-t=skins]').style.display = (typeof SKINS !== 'undefined' && SKINS[n]) ? '' : 'none';
+    const body = $('cs-body');
+    if (csTab === 'sum') {
+      body.innerHTML = '<div class="cs-box"><small>Passive</small><h4>' + (sk.passive ? sk.passive.name : 'None yet') + '</h4><p>' + (sk.passive ? sk.passive.desc : 'This character has no passive yet.') + '</p></div>'
+        + '<div class="cs-box"><small>Ultimate (R key)</small><h4>' + (sk.skill3 ? sk.skill3.name : '-') + '</h4><p>' + (sk.skill3 ? sk.skill3.desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) : '') + '</p></div>'
+        + '<div class="cs-box cs-wide"><small>Starting move</small><h4>' + (sk.skill1 ? sk.skill1.name : '-') + '</h4><p>' + (sk.skill1 ? sk.skill1.desc : '') + '</p></div>';
+    } else if (csTab === 'moves') {
+      body.innerHTML = MOVE_KEYS.filter(k => sk[k]).map(k => '<div class="cs-box"><small>' + (sk[k].ult ? 'Ultimate' : 'Move') + ' &middot; ' + sk[k].key + ' &middot; max Lv ' + sk[k].max + '</small><h4>' + sk[k].name + '</h4><p>' + sk[k].desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) + '</p></div>').join('');
+    } else if (csTab === 'stats') {
+      const tot = STAT_NAMES.reduce((a, [k]) => a + st[k], 0);
+      body.innerHTML = '<div class="cs-box cs-wide">' + STAT_NAMES.map(([k, l]) => '<div class="cs-stat"><span>' + l + '</span><b>' + st[k] + '</b><div><i style="width:' + Math.min(100, st[k] / 1.5) + '%;background:' + (st[k] >= 85 ? '#7bff8a' : st[k] >= 65 ? '#ffd23f' : '#ff8a5c') + '"></i></div></div>').join('')
+        + '<div class="cs-stat"><span>Total</span><b>' + tot + '</b><div></div></div></div>';
+    } else {
+      body.innerHTML = '<div class="cs-box cs-wide" id="cs-skins"></div>'; const row = $('skinrow'); $('cs-skins').appendChild(row); row.style.display = 'flex'; drawSkinPicker(n);
+    }
+    // roster grid
+    const list = ROSTER.filter(x => csFilter === 'all' || ownedList.includes(x));
+    $('cs-grid').innerHTML = list.map(x => { const o = ownedList.includes(x); return '<div class="cst' + (o ? ' own' : ' lock') + (x === n ? ' sel' : '') + '" data-n="' + x + '" style="--c:' + metaOf(x).color + '">' + (o ? '' : '<span class="lk">&#128274;</span>') + '<img src="' + portraitOf(x) + '"><b>' + (o ? x : '???') + '</b></div>'; }).join('');
+    document.querySelectorAll('.cst').forEach(d => {
+      d.onclick = () => { csView = d.dataset.n; drawCsel(); };
+      d.onmouseenter = () => { const x = d.dataset.n; if (ownedList.includes(x)) return; const q = QUESTS.find(q => q.fighter === x); const tip = $('cs-tip');
+        tip.innerHTML = '<b>???</b><br>' + (q ? 'Unlock: finish ' + x + "'s quest (" + questStep(q) + '/' + q.steps.length + ')<br><small>' + q.steps[Math.min(questStep(q), q.steps.length - 1)].text + '</small>' : 'Coming soon');
+        tip.style.display = 'block'; tip.style.left = Math.min(d.offsetLeft, $('cs-list').clientWidth - 250) + 'px'; tip.style.top = (d.offsetTop + d.offsetHeight + 60) + 'px'; };
+      d.onmouseleave = () => $('cs-tip').style.display = 'none';
+    });
+    document.querySelectorAll('#cs-filt [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === csFilter));
+    $('cs-prog').querySelector('i').style.width = (ownedList.length / ROSTER.length * 100) + '%'; $('cs-prog').querySelector('b').textContent = ownedList.length + '/' + ROSTER.length;
+    $('cs-go').disabled = !isOwned;
+  }
+  function previewSprite(n, el, h) {
+    const set = spritesOf(n), def = FIGHTER_DEFS[n] || PLACEHOLDER_DEF, frames = ANIM.idle.n;
+    const scale = Math.min(3, h / def.cell[1]);
+    el.style.width = def.cell[0] * scale + 'px'; el.style.height = def.cell[1] * scale + 'px';
+    el.style.background = 'url(' + set.idle + ') 0 0 / ' + (frames * 100) + '% 100% no-repeat';
+    el.style.filter = isPlaceholder(n) ? 'sepia(1) hue-rotate(-30deg) saturate(3)' : '';
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = 'hidle ' + (frames / 6) + 's steps(' + frames + ', jump-none) infinite';
+  }
+  function drawRadar(st, color) {
+    const c = $('cs-rc'), x = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, cy = H / 2 + 4, R = 88;
+    x.clearRect(0, 0, W, H);
+    const pt = (i, r) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    const order = ['hp', 'atk', 'def', 'spe', 'spd', 'spa'], labels = { hp: 'HP', atk: 'Attack', def: 'Defense', spe: 'Speed', spd: 'Sp. Def', spa: 'Sp. Atk' };
+    for (const f of [1, 0.66, 0.33]) { x.beginPath(); for (let i = 0; i < 6; i++) { const [px, py] = pt(i, R * f); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.fillStyle = f === 1 ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.12)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; x.stroke(); }
+    x.beginPath(); order.forEach((k, i) => { const [px, py] = pt(i, R * Math.min(1, st[k] / 120)); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+    x.fillStyle = 'rgba(255,210,63,.75)'; x.fill(); x.strokeStyle = '#fff3b0'; x.lineWidth = 2.5; x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold 12px Trebuchet MS,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    order.forEach((k, i) => { const [px, py] = pt(i, R + 26); x.fillText(labels[k] + ' ' + st[k], px, py); });
+  }
+  document.querySelectorAll('#cs-tabs button').forEach(b => b.onclick = () => { csTab = b.dataset.t; drawCsel(); });
+  document.querySelectorAll('#cs-filt [data-f]').forEach(b => b.onclick = () => { csFilter = b.dataset.f; drawCsel(); });
+  $('cs-rand').onclick = () => { const o = owned(); csView = o[Math.floor(Math.random() * o.length)]; drawCsel(); };
+  $('cs-go').onclick = () => {
+    if (!owned().includes(csView)) return;
+    chosen = csView; drawMenu(); drawHome();
+    if (selFrom === 'play') openMsel(); else backHome();
+  };
+  $('csel').querySelector('.sback').onclick = backHome;
+  // ----- Choose map: live view of the map with its enemies walking around -----
+  function openMsel() { hideScreens(); $('msel').style.display = 'block'; previewMap(Math.min(mapIdx, meta.mapsUnlocked)); }
+  function previewMap(i) {
+    mapIdx = i; MAP = MAPS[i]; zone = 0;
+    try { applyZone(); } catch (e) { console.error('Map preview failed', e); }
+    spawnWalkers(); drawMsel();
+  }
+  function drawMsel() {
+    const m = metaOf(chosen);
+    $('ms-tabs').innerHTML = MAPS.map((mp, i) => { const lock = i > meta.mapsUnlocked; const th = WTHEME[mp.id] || WTHEME.desert;
+      return '<div class="mst' + (i === mapIdx ? ' sel' : '') + (lock ? ' lock' : '') + '" data-i="' + i + '"' + (lock ? ' title="Clear ' + MAPS[i - 1].name + ' to unlock"' : '') + '><img src="' + TERRAIN_SPRITES[th.mtn] + '"><b>' + mp.name + '</b>' + (lock ? '<span class="lk">&#128274;</span>' : '') + '</div>'; }).join('');
+    document.querySelectorAll('.mst').forEach(d => d.onclick = () => { const i = +d.dataset.i; if (i <= meta.mapsUnlocked && i !== mapIdx) previewMap(i); });
+    $('ms-name').textContent = MAP.name; $('ms-pmap').textContent = MAP.name;
+    $('ms-tags').innerHTML = (MAP_TAGS[MAP.id] || []).map(([t, c]) => '<span class="chip" style="background:' + c + '">' + t + '</span>').join('');
+    $('ms-yimg').src = portraitOf(chosen); $('ms-yimg').style.setProperty('--cc', m.color); $('ms-yname').textContent = chosen; $('ms-ytag').textContent = m.tag; $('ms-ytag').style.background = m.color;
+    const icon = (src, n, fw, fh, ox, oy) => 'background-image:url(' + src + ');background-size:' + (n * fw) + 'px ' + fh + 'px;background-position:' + ox + 'px ' + oy + 'px';
+    const zs = MAP.zones.filter(z => !z.shrine), shrine = MAP.zones.find(z => z.shrine);
+    $('ms-zones').innerHTML = zs.map((z, k) => '<div class="msz"><small>ZONE ' + (k + 1) + ' &middot; ' + z.name + '</small><div><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + '"></span><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + ';filter:hue-rotate(' + (k * 60 + 40) + 'deg)"></span></div></div><i>&rsaquo;</i>').join('')
+      + '<div class="msz shrine"><small>' + (shrine ? shrine.name.toUpperCase() : 'SHRINE') + ' &middot; ' + MAP.boss + '</small><div><span style="' + icon(BOSS_SPRITES.idle, BANIM.idle.n, 80, 63, -18, -14) + '"></span></div></div>';
+    document.querySelectorAll('#ms-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === runMode));
+    $('ms-diffs').innerHTML = DIFFS.map((d, i) => { const lock = i > meta.diffUnlocked; return '<button data-d="' + i + '"' + (i === diff ? ' class="on"' : '') + (lock ? ' disabled' : '') + '><span>' + (lock ? '&#128274; ' : '') + d.name + '</span><small>x' + d.shards + ' Shards' + (i ? ' &middot; enemies +' + Math.round((d.hp - 1) * 100) + '% HP' : '') + '</small></button>'; }).join('');
+    document.querySelectorAll('#ms-diffs button').forEach(b => b.onclick = () => { diff = +b.dataset.d; drawDiffs(); drawMsel(); });
+  }
+  document.querySelectorAll('#ms-modes button').forEach(b => b.onclick = () => { runMode = b.dataset.m; drawMsel(); });
+  $('ms-change').onclick = () => openCsel('play');
+  $('msel').querySelector('.sback').onclick = () => openCsel('play');
+  $('ms-start').onclick = () => { hideScreens(); document.querySelector('.modebtn[data-mode=' + runMode + ']').onclick(); };
+  // Menu walkers: the map's enemies wandering around the live preview (no fighting).
+  const walkers = [];
+  function clearWalkers() { for (const w of walkers) scene.remove(w.m); walkers.length = 0; }
+  function spawnWalkers() {
+    clearWalkers();
+    const cx = player.pos.x, cz = player.pos.z;
+    for (let k = 0; k < 16; k++) {
+      const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 13, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (blockedAt(x, z)) continue;
+      const alpha = k === 0, t = etex.run.clone(); t.needsUpdate = true;
+      const pm = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+      if (MAP.tint) pm.color.setRGB(MAP.tint[0], MAP.tint[1], MAP.tint[2]);
+      const s = alpha ? 1.6 : 1;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(256 * EPX * s, 128 * EPX * s), pm);
+      scene.add(m);
+      walkers.push({ m, t, x, z, h: 128 * EPX * s / 2, tx: x, tz: z, wait: Math.random() * 2, f: Math.random() * 6, right: false, sp: 1.2 + Math.random() * 0.8 });
+    }
+  }
+  function updateWalkers(dt) {
+    if (!walkers.length) return;
+    const n = EANIM.run.n;
+    for (const w of walkers) {
+      const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
+      if (d < 0.3) { w.wait -= dt; if (w.wait <= 0) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 6; const nx = w.x + Math.cos(a) * r, nz = w.z + Math.sin(a) * r;
+        if (!blockedAt(nx, nz) && Math.hypot(nx - player.pos.x, nz - player.pos.z) < 18) { w.tx = nx; w.tz = nz; } w.wait = 0.5 + Math.random() * 2.5; } }
+      else { const st = Math.min(d, w.sp * dt); w.x += dx / d * st; w.z += dz / d * st; w.f += dt * EANIM.run.fps;
+        // face right when moving right on screen
+        const sx = dx * Math.cos(camYaw) - dz * Math.sin(camYaw); w.right = sx > 0; }
+      const f = d < 0.3 ? 0 : Math.floor(w.f) % n;
+      w.t.repeat.set((w.right ? -1 : 1) / n, 1); w.t.offset.set(w.right ? (f + 1) / n : f / n, 0);
+      w.m.position.set(w.x, groundY(w.x, w.z) + w.h, w.z); w.m.rotation.y = camYaw;
+    }
+  }
+  addEventListener('keydown', e => {
+    if (inGame) return;
+    if (scrOpen('csel')) { if (e.code === 'Escape') $('csel').querySelector('.sback').onclick(); else if (e.code === 'Enter') $('cs-go').onclick(); }
+    else if (scrOpen('msel')) { if (e.code === 'Escape') $('msel').querySelector('.sback').onclick(); else if (e.code === 'Enter') $('ms-start').onclick(); }
   });
 
 
@@ -2088,6 +2249,7 @@
       const px = player.pos.x, pz = player.pos.z, py = groundY(px, pz);
       camera.position.set(px + Math.sin(camYaw) * 16, py + 7, pz + Math.cos(camYaw) * 16); camera.lookAt(px, py + 1.5, pz);
       for (const m of swayMats) { m.uniforms.time.value = clock.elapsedTime; }
+      updateWalkers(dt);
     }
     if (inGame && !playerMesh.visible) { playerMesh.visible = true; shadow.visible = true; }
     renderer.render(scene, camera);

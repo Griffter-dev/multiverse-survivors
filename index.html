@@ -199,6 +199,81 @@ body.th-neutral .cut,body.th-neutral .sl{clip-path:none!important;border-radius:
 #mback{position:absolute;left:20px;top:16px}
 @keyframes hidle{from{background-position:0 0}to{background-position:100% 0}}
 body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body.onmenu #tools,body.onmenu #xpbg,body.onmenu #quest,body.onmenu #prompt,body.onmenu #objective{display:none!important}
+
+/* ---------- Character select + map select (PokeBonk layout, NeXverse colors) ---------- */
+.scr{position:fixed;inset:0;z-index:14;display:none;font-family:'Trebuchet MS',Verdana,sans-serif;color:#fff;pointer-events:none}
+.scr>*{pointer-events:auto}
+.scr kbd{font:bold 11px 'Trebuchet MS',sans-serif;background:#0d0b1f;color:#fff;border-radius:6px;padding:2px 6px;margin:0 2px}
+.sback{position:absolute;left:1.8vw;top:3vh;background:#16132e;border:2px solid #2f2a5a;color:#fff;border-radius:14px;padding:8px 14px;font:bold 16px 'Trebuchet MS',sans-serif;cursor:pointer}
+.stitle{position:absolute;left:10.5vw;top:2vh;height:clamp(44px,8vh,64px);padding:0 30px;display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#7b2ff2,#c13bff);border-radius:14px;transform:skewX(-8deg);box-shadow:0 5px 0 #3d1580;font:900 clamp(22px,2.6vw,38px) 'Trebuchet MS',sans-serif;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.stitle>*{transform:skewX(8deg)}.stitle small{font-size:.45em;opacity:.9}
+.chip{text-shadow:none;display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:bold;margin-right:6px;border:2px solid rgba(255,255,255,.35)}
+#csel{background:radial-gradient(ellipse at 30% 40%,rgba(20,10,40,.25),rgba(10,6,24,.75))}
+#cs-card{position:absolute;left:1.8vw;top:15vh;width:57vw;height:80vh;background:#1b1834;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 0 #0c0a1c}
+#cs-head{position:relative;height:44%;display:flex;background:var(--cc,#e8553f);overflow:hidden}
+#cs-head:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 22px,transparent 22px 44px)}
+#cs-head:after{content:'';position:absolute;left:46%;top:-10%;width:10px;height:130%;background:#fff;transform:rotate(12deg);opacity:.9}
+#cs-left{position:relative;z-index:1;width:46%;padding:16px 22px;box-sizing:border-box}
+#cs-sub{font-size:13px;font-weight:bold;opacity:.9}#cs-sub .chip{font-size:11px;padding:1px 9px}
+#cs-name{margin:4px 0 6px;font:900 clamp(30px,3.6vw,56px) 'Trebuchet MS',sans-serif;line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-evo-l{font-size:12px;font-weight:bold;margin:8px 0 4px}
+#cs-evo{display:flex;align-items:center;gap:4px}#cs-evo img{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.25);border:3px solid #ffd23f;image-rendering:pixelated;object-fit:cover}
+#cs-evo span{font-size:11px;font-weight:bold;text-align:center;line-height:1.1}#cs-evo i{font-style:normal;font-weight:900;opacity:.8}
+#cs-sprite{position:relative;z-index:1;width:28%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6%}
+#cs-ped{position:absolute;bottom:4%;width:85%;height:16%;border-radius:50%;background:radial-gradient(ellipse,rgba(255,255,255,.55),rgba(255,255,255,.1) 70%,transparent 72%)}
+#cs-char{position:relative;image-rendering:pixelated;z-index:2}
+#cs-radar{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center}#cs-rc{width:100%;max-width:300px}
+#cs-tabs{display:flex;gap:8px;justify-content:center;padding:12px;background:#24203f}
+#cs-tabs button{background:#2f2a52;border:0;color:#cfc8ff;border-radius:999px;padding:8px 18px;font:bold 15px 'Trebuchet MS',sans-serif;cursor:pointer}
+#cs-tabs button.on{background:var(--cc,#e8553f);color:#fff}
+#cs-body{flex:1;overflow:auto;padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+.cs-box{background:#24203f;border-radius:14px;padding:12px 14px}.cs-box small{color:#a9a2d6;font-weight:bold}.cs-box h4{margin:4px 0;font-size:18px}.cs-box p{margin:0;color:#ddd8ff;font-size:13px;line-height:1.35}
+.cs-wide{grid-column:1/-1}
+.cs-stat{display:grid;grid-template-columns:110px 44px 1fr;align-items:center;gap:8px;font-size:14px;margin:5px 0}.cs-stat div{height:10px;background:#0d0b1f;border-radius:6px;overflow:hidden}.cs-stat i{display:block;height:100%;border-radius:6px}
+#cs-foot{display:flex;justify-content:center;padding:12px;background:#1b1834}
+.bigbtn{border:0;border-radius:18px;background:linear-gradient(180deg,#a45cff,#7b2ff2);color:#fff;font:900 clamp(20px,2vw,30px) 'Trebuchet MS',sans-serif;padding:12px 44px;cursor:pointer;box-shadow:0 6px 0 #3d1580;display:flex;align-items:center;gap:12px}
+.bigbtn:hover{filter:brightness(1.12)}.bigbtn:disabled{filter:grayscale(1);opacity:.6;cursor:default}
+#cs-list{position:absolute;right:1.8vw;top:15vh;width:37vw;height:80vh;background:#1b1834;border-radius:22px;padding:14px;box-sizing:border-box;display:flex;flex-direction:column;box-shadow:0 8px 0 #0c0a1c}
+#cs-filt{display:flex;gap:6px;background:#24203f;border-radius:999px;padding:5px}
+#cs-filt button{flex:1;background:none;border:0;color:#cfc8ff;border-radius:999px;padding:7px;font:bold 14px 'Trebuchet MS',sans-serif;cursor:pointer}#cs-filt button.on{background:#3a3470;color:#fff}
+#cs-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px 2px;align-content:start}
+.cst{position:relative;aspect-ratio:1/1.1;background:#2b2650;border-radius:12px;border:3px solid #3a3470;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.cst img{width:72%;aspect-ratio:1;object-fit:cover;image-rendering:pixelated;border-radius:8px}.cst b{font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92%}
+.cst.sel{border-color:#ffd23f;box-shadow:0 0 0 2px #ffd23f inset}.cst.own{background:linear-gradient(160deg,var(--c),#2b2650 75%)}
+.cst.lock img{filter:brightness(0) invert(.75);opacity:.35}.cst.lock b{color:#a9a2d6}.cst .lk{position:absolute;right:6px;top:4px;font-size:14px}
+#cs-tip{position:absolute;display:none;z-index:5;width:240px;background:#2f2a52;border:2px solid #5a52a0;border-radius:12px;padding:10px;font-size:13px;pointer-events:none}
+#cs-prog{display:flex;align-items:center;gap:10px;font-weight:bold;font-size:13px;color:#cfc8ff;background:#24203f;border-radius:14px;padding:10px 14px}
+#cs-prog div{flex:1;height:10px;background:#0d0b1f;border-radius:6px;overflow:hidden}#cs-prog i{display:block;height:100%;background:#7bff8a}
+#msel{background:linear-gradient(90deg,transparent 60%,rgba(10,6,24,.55))}
+#ms-tabs{position:absolute;left:1.8vw;right:1.8vw;top:15vh;display:flex;gap:10px;overflow-x:auto}
+.mst{flex:0 0 auto;width:15vw;min-width:180px;display:flex;align-items:center;gap:8px;background:#e9e6f7;color:#1b1834;border-radius:12px;padding:6px;border:3px solid transparent;cursor:pointer;position:relative}
+.mst img{width:42%;height:48px;object-fit:cover;border-radius:8px;image-rendering:pixelated}.mst b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mst.sel{background:#1b1834;color:#fff;border-color:#ffd23f}.mst.lock{opacity:.6;cursor:default}.mst.lock img{filter:grayscale(1)}.mst .lk{position:absolute;right:8px;font-size:16px}
+#ms-view{position:absolute;left:1.8vw;top:27vh;width:63vw;height:68vh;border:5px solid #fff;border-radius:22px;box-sizing:border-box;pointer-events:none}
+#ms-view>*{pointer-events:auto}
+#ms-region{position:absolute;left:20px;top:12px;text-shadow:0 4px 0 rgba(0,0,0,.45)}#ms-region small{font-weight:bold;letter-spacing:2px;font-size:12px}
+#ms-name{margin:0 0 8px;font:900 clamp(32px,4.2vw,64px) 'Trebuchet MS',sans-serif;line-height:1}
+#ms-tags{display:inline-block;background:rgba(18,15,40,.85);border-radius:12px;padding:6px 8px}
+#ms-you{position:absolute;right:14px;top:14px;display:flex;align-items:center;gap:10px;background:rgba(18,15,40,.92);border-radius:14px;padding:8px 12px}
+#ms-you img{width:48px;height:48px;border-radius:50%;background:var(--cc,#e8553f);image-rendering:pixelated;object-fit:cover}#ms-you small{display:block;font-size:11px;color:#cfc8ff}#ms-you b{display:block;font-size:20px}
+#ms-change{align-self:flex-start;background:#2f2a52;color:#9fd3ff;border:0;border-radius:8px;padding:4px 10px;font:bold 13px 'Trebuchet MS',sans-serif;cursor:pointer}
+#ms-guard{position:absolute;left:14px;right:14px;bottom:14px;background:rgba(18,15,40,.92);border-radius:16px;padding:8px 12px}
+#ms-guard>small{font-weight:bold;font-size:12px;color:#cfc8ff}
+#ms-zones{display:flex;align-items:center;gap:8px;margin-top:6px}#ms-zones>i{font-style:normal;font-weight:900;color:#cfc8ff}
+.msz{background:#2b2650;border-radius:12px;padding:5px 10px;text-align:center}.msz small{font-size:11px;font-weight:bold;color:#cfc8ff}
+.msz div{display:flex;gap:6px;margin-top:3px;justify-content:center}.msz span{width:44px;height:44px;border-radius:50%;background-color:#3a3470;background-repeat:no-repeat;image-rendering:pixelated;border:2px solid #5a52a0}
+.msz.shrine{background:#4a3c14;border:2px solid #ffd23f}.msz.shrine small{color:#ffd23f}
+#ms-prep{position:absolute;right:1.8vw;top:27vh;width:31vw;height:68vh;background:#1b1834;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 0 #0c0a1c}
+.mp-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 18px,transparent 18px 36px),#7b2ff2;font:900 22px 'Trebuchet MS',sans-serif}.mp-h span{font-size:14px}
+.mp-l{padding:12px 20px 6px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#cfc8ff}
+#ms-modes{display:flex;gap:8px;padding:0 20px}
+#ms-modes button{flex:1;text-align:left;background:#24203f;border:0;border-radius:12px;color:#fff;padding:10px 12px;cursor:pointer;font:bold 16px 'Trebuchet MS',sans-serif}
+#ms-modes button small{display:block;font-size:11px;color:#cfc8ff;font-weight:normal}#ms-modes button.on{background:linear-gradient(135deg,#ff5c8a,#e8354f)}#ms-modes button.on small{color:#fff}
+#ms-diffs{flex:1;overflow:auto;padding:0 20px;display:flex;flex-direction:column;gap:6px}
+#ms-diffs button{display:flex;justify-content:space-between;align-items:center;background:#24203f;border:0;border-radius:12px;color:#fff;padding:11px 14px;font:bold 17px 'Trebuchet MS',sans-serif;cursor:pointer}
+#ms-diffs button small{font-size:11px;color:#cfc8ff}#ms-diffs button.on{background:repeating-linear-gradient(135deg,rgba(255,255,255,.1) 0 16px,transparent 16px 32px),#2fbf5a}#ms-diffs button.on small{color:#fff}
+#ms-diffs button:disabled{opacity:.5;cursor:default}
+#ms-start{margin:14px 20px 18px;justify-content:center;background:linear-gradient(180deg,#ff7a9c,#e8354f);box-shadow:0 6px 0 #8a1830}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#141019">
@@ -232,6 +307,19 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  </div>
  <div id="htoast"></div>
 </div>
+<div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
+ <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>
+  <div id="cs-sprite"><div id="cs-ped"></div><div id="cs-char"></div></div><div id="cs-radar"><canvas id="cs-rc" width="300" height="250"></canvas></div></div>
+  <div id="cs-tabs"><button data-t="sum" class="on">Summary</button><button data-t="moves">Moves</button><button data-t="stats">Stats</button><button data-t="skins">Skins</button></div>
+  <div id="cs-body"></div><div id="cs-foot"><button id="cs-go" class="bigbtn">Choose! <kbd>Enter</kbd></button></div></div>
+ <div id="cs-list"><div id="cs-filt"><button data-f="all" class="on">All</button><button data-f="own">Owned</button><button id="cs-rand">&#10227; Random</button></div><div id="cs-grid"></div><div id="cs-prog">PROGRESS<div><i></i></div><b></b></div><div id="cs-tip"></div></div></div>
+<div id="msel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Choose map</span></div><div id="ms-tabs"></div>
+ <div id="ms-view"><div id="ms-region"><small>MAP</small><h2 id="ms-name"></h2><div id="ms-tags"></div></div>
+  <div id="ms-you"><img id="ms-yimg"><div><small>Your character</small><b id="ms-yname"></b><span id="ms-ytag" class="chip"></span></div><button id="ms-change">Change</button></div>
+  <div id="ms-guard"><small>GUARDIANS &middot; one per zone, then the shrine boss</small><div id="ms-zones"></div></div></div>
+ <div id="ms-prep"><div class="mp-h">Prepare run <span id="ms-pmap"></span></div><div class="mp-l">MODE</div>
+  <div id="ms-modes"><button data-m="normal" class="on">Classic<small>Zones, guardians and shrine</small></button><button data-m="endless">Survival<small>Endless: hordes and milestones</small></button></div>
+  <div class="mp-l">DIFFICULTY</div><div id="ms-diffs"></div><button id="ms-start" class="bigbtn">Start! <kbd>Enter</kbd></button></div></div>
 <div id="menu"><button id="mback" class="sl pbt">&#8249; Back</button><h1>NEXVERSE</h1><div id="menutitle" style="color:#b9a98c">Choose your character</div><div id="fighters"></div>
 <div id="skinrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#b9a98c"></div><div style="color:#b9a98c;margin-top:10px">Map</div><div id="maps" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Difficulty</div><div id="diffs" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Choose a mode</div>
 <div><button class="modebtn" data-mode="normal">Normal<small>3 zones: survive until the portal opens, then beat the boss</small></button><button class="modebtn" data-mode="endless">Endless<small>No end. How long can you last?</small></button></div><button id="labbtn" class="modebtn" style="background:#2a1f15">Lab<small>Spend Shards on permanent upgrades</small></button><button id="devunlock" style="display:none">dev: unlock all Characters</button></div>
