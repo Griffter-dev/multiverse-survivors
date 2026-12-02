@@ -1410,13 +1410,13 @@
   $('hmail').onclick = () => htoast('Mail is coming soon'); $('hcomm').onclick = () => htoast('Community links are coming soon');
   $('menu').style.display = 'none';
   // build the first map's world now so it shows behind the menu
-  try { applyZone(); } catch (e) {}
+  setTimeout(() => { try { if (!inGame) applyZone(); } catch (e) { console.error('Map build failed', e); } }, 0); // after all setup code has run
   drawHome();
   $('devunlock').onclick = () => { save.unlocked = ROSTER.slice(); writeSave(); meta.mapsUnlocked = MAPS.length - 1; writeMeta(); drawMaps(); refreshQuest(); drawMenu(); };
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; // start with your first move refreshQuest(); zone = 0; applyZone(); placeEvents();
+    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; /* start with your first move */ refreshQuest(); zone = 0; applyZone(); placeEvents();
     mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
