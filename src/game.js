@@ -36,11 +36,11 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x141019);
   scene.fog = new THREE.Fog(0x141019, 18, 45);
-  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1200);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-  scene.add(new THREE.HemisphereLight(0x8a7fa0, 0x1a1020, 0.9));
-  const sun = new THREE.DirectionalLight(0xffe2c4, 0.8); sun.position.set(10, 20, 6); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0xb8a888, 1.05)); // bright and even: no dark shading on props
+  const sun = new THREE.DirectionalLight(0xffefd8, 0.55); sun.position.set(10, 20, 6); scene.add(sun);
 
   // Arena: floor, grid, pillars, walls
   let ARENA = 22;
@@ -786,7 +786,7 @@
     events.push(ev); return ev;
   }
   function placeEvents() {
-    const types = ['chest', 'chest', 'shrine', 'hunt', 'defend', 'rift'].concat(Array(zone).fill('chest'), zone ? ['shrine'] : []);
+    const types = ['chest', 'chest', 'shrine', 'hunt', 'defend', 'rift'].concat(Array(zone).fill('chest'), zone ? ['shrine'] : [], Array(Math.round((ARENA / 55) ** 2 * 2)).fill('chest'));
     const q = activeQuest();
     const spots = [];
     const free = (x, z) => spots.every(([a, b]) => Math.hypot(a - x, b - z) > 8) && Math.hypot(x - player.pos.x, z - player.pos.z) > 7
@@ -1694,7 +1694,7 @@
   function buildWorld(theme, seed, shrine) {
     if (worldGroup) { scene.remove(worldGroup); worldGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     worldGroup = new THREE.Group(); scene.add(worldGroup); worldTheme = theme; swayMats.length = 0;
-    ARENA = shrine ? 34 : 55; TN = Math.round(ARENA * 2 / 1.25); const V = TN + 1, cell = ARENA * 2 / TN;
+    ARENA = shrine ? 60 : 140; /* PokeBonk-sized maps */ TN = Math.round(ARENA * 2 / 1.25); const V = TN + 1, cell = ARENA * 2 / TN;
     const n1 = makeNoise(seed), n2 = makeNoise(seed + 7), n3 = makeNoise(seed + 13), n4 = makeNoise(seed + 21), n5 = makeNoise(seed + 29);
     HG = new Float32Array(V * V);
     for (let i = 0; i < V; i++) for (let j = 0; j < V; j++) {
@@ -1752,7 +1752,7 @@
           vec3 c = mix(top, cliff, s);
           float light = 0.72 + 0.38 * max(dot(n, normalize(vec3(0.4, 0.9, 0.3))), 0.0);
           c *= light;
-          float d = length(vP - camPos); c = mix(c, fogCol, smoothstep(45.0, 110.0, d));
+          float d = length(vP - camPos); c = mix(c, fogCol, smoothstep(${(ARENA * 0.9).toFixed(1)}, ${(ARENA * 2.6).toFixed(1)}, d) * 0.85);
           gl_FragColor = vec4(c, 1.0); }`,
     });
     worldGroup.add(new THREE.Mesh(g, mat));
@@ -1764,9 +1764,10 @@
     }
     // sky + distant mountains ring
     scene.background = skyCol; if (renderer.setClearColor) renderer.setClearColor(skyCol);
+    scene.fog = new THREE.Fog(skyCol, ARENA * 0.9, ARENA * 2.6); // soft haze in the sky colour, far away (no dark edges)
     const mt = texOf(TERRAIN_SPRITES[theme.mtn], spriteTex, theme.mtn, true); mt.repeat.set(4, 1);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(ARENA * 2.4, ARENA * 2.4, ARENA * 0.9, 48, 1, true), new THREE.MeshBasicMaterial({ map: mt, transparent: true, side: THREE.BackSide, alphaTest: 0.5 }));
-    ring.position.y = ARENA * 0.3; worldGroup.add(ring);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(ARENA * 1.7, ARENA * 1.7, ARENA * 0.55, 64, 1, true), new THREE.MeshBasicMaterial({ fog: false, map: mt, transparent: true, side: THREE.BackSide, alphaTest: 0.5 }));
+    ring.position.y = ARENA * 0.17; worldGroup.add(ring);
     // foliage and props: billboards batched per sprite (one draw call each)
     solids = []; solidRects = [];
     const rnd = makeNoise(seed + 99); let rs = seed * 7 + 1; const rr = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
@@ -1785,11 +1786,12 @@
       for (const key in groups) worldGroup.add(billboards(key, groups[key]));
     };
     // how many standing sprites each world gets (trees/palms, bushes, grass and flowers)
-    place(theme.big, shrine ? 10 : 45, true);
-    place(theme.small, shrine ? 8 : 30, true);
-    place(theme.deco, shrine ? 50 : 260, false);
+    const AF = (ARENA / 55) ** 2; // same density as before on a much bigger map
+    place(theme.big, Math.round((shrine ? 10 : 45) * AF), true);
+    place(theme.small, Math.round((shrine ? 8 : 30) * AF), true);
+    place(theme.deco, Math.round((shrine ? 50 : 260) * AF), false);
     if (theme.kind === 'city') placeBuildings(theme, rr, shrine);
-    placeProps3D(theme, shrine ? 14 : (theme.kind === 'city' ? 40 : 55), rr, shrine);
+    placeProps3D(theme, Math.round((shrine ? 14 : (theme.kind === 'city' ? 40 : 55)) * AF * 0.7), rr, shrine);
   }
 
   // ---------- 3D prop models (built in code, textured with the map's pixel textures). AI-made GLB models can replace these later. ----------
@@ -1841,7 +1843,7 @@
       worldGroup.add(g); solidRects.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
     };
     if (shrine) { for (let a = 0; a < 12; a++) { const r = ARENA * 0.72, x = Math.cos(a / 12 * 6.283) * r, z = Math.sin(a / 12 * 6.283) * r; add(x, z, 7, 7, 8 + rr() * 8); } return; }
-    const step = 20;
+    const step = 30;
     for (let gx = -ARENA + 14; gx < ARENA - 10; gx += step) for (let gz = -ARENA + 14; gz < ARENA - 10; gz += step) {
       if (rr() > 0.42) continue;
       const x = gx + (rr() - 0.5) * 6, z = gz + (rr() - 0.5) * 6;
@@ -1849,7 +1851,7 @@
       add(x, z, 6 + rr() * 5, 6 + rr() * 5, 5 + rr() * 9);
     }
     // a skyline of tall buildings just past the edge closes the city in
-    for (let k = -ARENA; k <= ARENA; k += 11) for (const [x, z] of [[k, -ARENA - 4], [k, ARENA + 4], [-ARENA - 4, k], [ARENA + 4, k]]) add(x, z, 9, 9, 10 + rr() * 14);
+    for (let k = -ARENA; k <= ARENA; k += 24) for (const [x, z] of [[k, -ARENA - 4], [k, ARENA + 4], [-ARENA - 4, k], [ARENA + 4, k]]) add(x, z, 9, 9, 10 + rr() * 14);
   }
   function placeProps3D(theme, count, rr, shrine) {
     const M = propMats(theme);
@@ -1890,7 +1892,7 @@
           float bend = sway * corner.y * corner.y * (sin(time * 1.7 + position.x * 0.37 + position.z * 0.23) + 0.35 * sin(time * 3.1 + position.z));
           vec3 p = position + right * (corner.x + bend) + vec3(0.0, corner.y, 0.0); vD = length(p - camPos); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 fogCol; varying vec2 vUv; varying float vD;
-        void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor = vec4(mix(c.rgb, fogCol, smoothstep(45.0, 110.0, vD)), 1.0); }`,
+        void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor = vec4(mix(c.rgb, fogCol, smoothstep(${(ARENA * 0.9).toFixed(1)}, ${(ARENA * 2.6).toFixed(1)}, vD) * 0.85), 1.0); }`,
     }));
     m.frustumCulled = false; swayMats.push(m.material); return m;
   }
