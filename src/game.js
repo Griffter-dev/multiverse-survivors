@@ -1485,7 +1485,7 @@
     $('hname').textContent = chosen; charPreview(chosen);
     $('hdots').innerHTML = list.map(n => '<i class="' + (n === chosen ? 'on' : '') + '"></i>').join('');
     $('havatar').src = charPortrait(chosen);
-    $('hshards').textContent = metaSafe().shards || 0; $('hgold').textContent = 0; $('howned').textContent = list.length + '/' + ROSTER.length;
+    $('hshards').textContent = metaSafe().shards || 0; $('hgold').textContent = 0;
   }
   function cycle(d) { const list = owned(); const i = list.indexOf(chosen); chosen = list[(i + d + list.length) % list.length]; drawHome(); drawMenu(); }
   $('hprev').onclick = () => cycle(-1); $('hnext').onclick = () => cycle(1);
