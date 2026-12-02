@@ -435,11 +435,11 @@
           player.attackT -= dt;
           if (tgtDir) player.facing.copy(tgtDir); // keep aiming at the target mid-swing
           const atk = T.attacks[player.combo];
-          if (!player.hitDone && player.attackT < atk.time / S.atkSpd * 0.55) { player.hitDone = true; playerHitCheck(atk.dmg); if (player.combo === 2) shake(0.12, 0.12); }
+          if (!player.hitDone && player.attackT < atk.time / S.atkSpd * 0.55) { player.hitDone = true; playerHitCheck(atk.dmg * basicMul()); if (player.combo === 2) shake(0.12, 0.12); }
           if (player.attackT <= 0) { player.comboTimer = T.comboWindow; setAnim('idle'); }
         } else if (useSkills(tgt, tgtDir)) {
           // a skill started (auto Q/E, or R pressed)
-        } else if ((SETTINGS.auto.basic || held('attack')) && tgt && tgt.d <= T.attackRange + 0.3 && player.parryCd < T.parryCooldown - 0.25) {
+        } else if (SKILLS.skill0 && S.lv[SKILLS.skill0.id] > 0 && (SETTINGS.auto.basic || held('attack')) && tgt && tgt.d <= T.attackRange + 0.3 && player.parryCd < T.parryCooldown - 0.25) {
           // auto light attack: cycle the 3-hit combo while enemies are in reach
           player.facing.copy(tgtDir);
           startAttack(player.comboTimer > 0 && player.lastCombo < 2 ? player.lastCombo + 1 : 0);
@@ -1154,14 +1154,20 @@
       radius: () => 5 + 0.7 * L('ph_ult'),
       hit: () => { const r = SKILLS.skill3.radius(); aoeRing(player.pos, r, parseInt(metaOf(fighter).color.slice(1), 16)); spawnFx('burst', player.pos.x, player.pos.z, r * 1.2, player.flip, 0.8); hitArea(r, -1, 45 + 22 * L('ph_ult'), null, { stagger: 1.2 }); shake(0.6, 0.35); freeze(0.1); } },
   });
-  const skillsOf = n => SKILL_SETS[n] || (SKILL_SETS[n] = PLACEHOLDER_SKILLS());
+  // Like PokeBonk there is no separate basic attack: every character starts with a basic MOVE that auto-casts,
+  // takes a move slot, and levels up to 8 from level-up cards (+4% damage and slightly faster per level).
+  const BASIC_NAMES = { 'Krillion': ['Sea Pebble', 'Flicks a sea pebble at the nearest enemy.'], 'Noctia': ['Star Bolt', 'Jabs her umbrella and fires a star bolt at the nearest enemy.'] };
+  const basicMove = n => { const [name, desc] = BASIC_NAMES[n] || ['Basic Combo', 'A 3-hit combo on the nearest enemy.'];
+    return { id: 'basic_' + n.replace(/\W/g, ''), key: 'M1', name, desc: desc + ' Auto-casts; hold attack to cast by hand.', max: 8, basic: true, cd: () => 0 }; };
+  const basicMul = () => { const b = SKILLS && SKILLS.skill0; const lv = b ? S.lv[b.id] || 0 : 1; return 1 + 0.04 * Math.max(0, lv - 1); };
+  const skillsOf = n => { const set = SKILL_SETS[n] || (SKILL_SETS[n] = PLACEHOLDER_SKILLS()); if (!set.skill0) set.skill0 = basicMove(n); return set; };
   for (const k of ['Character 1', 'Character 2', 'Character 3']) { delete SKILL_SETS[k]; delete FIGHTER_DEFS[k]; }
   let SKILLS = PLACEHOLDER_SKILLS();
-  const MOVE_KEYS = ['skill1', 'skill2', 'skill4', 'skill5', 'skill3'];
+  const MOVE_KEYS = ['skill0', 'skill1', 'skill2', 'skill4', 'skill5', 'skill3'];
   function useSkills(tgt, tgtDir) {
     if (player.cleverT > 0 || player.stunT > 0 || aim) return false; // Too Clever / stun / aiming: no moves
     for (const k of MOVE_KEYS) {
-      const sk = SKILLS[k]; if (!sk) continue; const lv = S.lv[sk.id] || 0;
+      const sk = SKILLS[k]; if (!sk || sk.basic) continue; const lv = S.lv[sk.id] || 0;
       if (!lv || (sk.ult ? player.ult < 100 : skillCd[k] > 0)) continue;
       const reach = sk.radius ? sk.radius() * (sk.ult ? 1 : 0.9) : (sk.dash ? sk.dash + 2 : 4.5);
       const want = tapped(k) || (SETTINGS.auto[k] && tgt && tgt.d <= reach);
@@ -1334,7 +1340,7 @@
 
   function startAttack(i) {
     player.combo = i; player.lastCombo = i; player.queued = false; player.hitDone = false;
-    player.attackT = T.attacks[i].time / S.atkSpd; setAnim(T.attacks[i].anim);
+    player.attackT = T.attacks[i].time / S.atkSpd / (1 + 0.75 * (basicMul() - 1)); setAnim(T.attacks[i].anim);
   }
 
   $('restart').onclick = () => location.reload();
@@ -1422,7 +1428,7 @@
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill1) S.lv[SKILLS.skill1.id] = 1; /* start with your first move */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); placeEvents();
+    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); placeEvents();
     mode = b.dataset.mode; if (mode === 'normal') placeAltar(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
@@ -1470,7 +1476,7 @@
     if (csTab === 'sum') {
       body.innerHTML = '<div class="cs-box"><small>Passive</small><h4>' + (sk.passive ? sk.passive.name : 'None yet') + '</h4><p>' + (sk.passive ? sk.passive.desc : 'This character has no passive yet.') + '</p></div>'
         + '<div class="cs-box"><small>Ultimate (R key)</small><h4>' + (sk.skill3 ? sk.skill3.name : '-') + '</h4><p>' + (sk.skill3 ? sk.skill3.desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) : '') + '</p></div>'
-        + '<div class="cs-box cs-wide"><small>Starting move</small><h4>' + (sk.skill1 ? sk.skill1.name : '-') + '</h4><p>' + (sk.skill1 ? sk.skill1.desc : '') + '</p></div>';
+        + '<div class="cs-box cs-wide"><small>Starting move (auto-casts)</small><h4>' + (sk.skill0 ? sk.skill0.name : '-') + '</h4><p>' + (sk.skill0 ? sk.skill0.desc : '') + '</p></div>';
     } else if (csTab === 'moves') {
       body.innerHTML = MOVE_KEYS.filter(k => sk[k]).map(k => '<div class="cs-box"><small>' + (sk[k].ult ? 'Ultimate' : 'Move') + ' &middot; ' + sk[k].key + ' &middot; max Lv ' + sk[k].max + '</small><h4>' + sk[k].name + '</h4><p>' + sk[k].desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) + '</p></div>').join('');
     } else if (csTab === 'stats') {
@@ -2190,9 +2196,9 @@
     $('pa-xp').style.width = (xp / xpNeeded() * 100) + '%'; $('pa-xpt').textContent = xp + '/' + xpNeeded();
     $('pa-time').textContent = fmtTime(runTime); $('pa-kills').textContent = kills; $('pa-dmg').textContent = fmtK(totalDmg);
     // Skills
-    const rows = [['basic', 'Basic attack', 'Combo', 0, 0]];
+    const rows = [];
     if (SKILLS.passive) rows.push(['passive', 'Passive · ' + SKILLS.passive.name, SKILLS.passive.desc, 0, 0]);
-    for (const k of MOVE_KEYS) { const sk = SKILLS[k]; if (sk) rows.push([k, sk.key + ' · ' + sk.name, sk.desc, S.lv[sk.id] || 0, sk.max]); }
+    for (const k of MOVE_KEYS) { const sk = SKILLS[k]; if (sk) rows.push([k === 'skill0' ? 'basic' : k, sk.key + ' · ' + sk.name, sk.desc, S.lv[sk.id] || 0, sk.max]); }
     $('pa-skills').innerHTML = rows.map(r => '<div class="pr"><span><b>' + r[1] + '</b> <i class="sl ' + (SETTINGS.auto[r[0]] ? 'au' : 'mn') + '">' + (SETTINGS.auto[r[0]] ? 'Auto' : 'Manual') + '</i><small>' + r[2] + '</small></span><span>' + (r[4] ? (r[3] ? 'Lv ' + r[3] + '/' + r[4] : 'Locked') : '') + '</span></div>').join('');
     // Upgrades
     const ups = UPGRADES.filter(u => !u.fighter && S.lv[u.id]);
@@ -2222,7 +2228,7 @@
   $('bagbtn').onclick = openBag;
   addEventListener('keydown', e => { if (e.code === 'KeyB' && inGame && !pauseOpen) { $('bag').style.display === 'flex' ? $('bagclose').onclick() : openBag(); } });
   $('pa-settings').onclick = () => {
-    const names = { basic: 'Basic attack' }; for (const k of MOVE_KEYS) if (SKILLS[k]) names[k] = SKILLS[k].key + ' · ' + SKILLS[k].name;
+    const names = {}; for (const k of MOVE_KEYS) if (SKILLS[k]) names[k === 'skill0' ? 'basic' : k] = SKILLS[k].key + ' · ' + SKILLS[k].name;
     $('set-auto').innerHTML = Object.keys(names).map(k => '<label class="pr"><span>' + names[k] + '</span><span><input type="checkbox" data-k="' + k + '"' + (SETTINGS.auto[k] ? ' checked' : '') + '> Auto</span></label>').join('');
     $('set-auto').innerHTML += '<label class="pr"><span>Auto-aim (T toggles in game)</span><span><input type="checkbox" id="set-aim"' + (SETTINGS.autoAim ? ' checked' : '') + '> On</span></label>';
     $('set-aim').onchange = () => { SETTINGS.autoAim = $('set-aim').checked; saveSettings(); };
