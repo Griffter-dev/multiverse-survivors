@@ -1115,8 +1115,9 @@
     ],
   };
   const RARCOL = { OG: '#e8553f', Rare: '#3a8ee6', Legendary: '#f39c12', Mythic: '#e84393' };
-  const skinOf = n => { const list = SKINS[n]; if (!list) return null; const id = (meta.skinSel || {})[n] || list[0].id; return list.find(s => s.id === id) || list[0]; };
-  function ownsSkin(n, s) { return !s.price || ((meta.skins || {})[n] || []).includes(s.id); }
+  const metaSafe = () => { try { return meta; } catch (e) { return { skins: {}, skinSel: {} }; } }; // the menu can draw before saved data loads
+  const skinOf = n => { const list = SKINS[n]; if (!list) return null; const id = (metaSafe().skinSel || {})[n] || list[0].id; return list.find(s => s.id === id) || list[0]; };
+  function ownsSkin(n, s) { return !s.price || ((metaSafe().skins || {})[n] || []).includes(s.id); }
   function checkSkinGoals() {
     meta.skins = meta.skins || {};
     for (const n in SKINS) for (const s of SKINS[n]) if (s.test && !ownsSkin(n, s) && s.test()) { (meta.skins[n] = meta.skins[n] || []).push(s.id); writeMeta(); toast('Skin unlocked: ' + s.name + '!'); }
@@ -1343,7 +1344,7 @@
   $('again').onclick = () => location.reload();
   // Main menu: mode + Character select
   // Roster: 3 starters + 6 more. Characters 4-9 are placeholders until their art is in.
-  const ROSTER = ['Character 1', 'Character 2', 'Character 3', 'Krillion', 'Character 5', 'Character 6', 'Character 7', 'Character 8', 'Character 9'];
+  const ROSTER = ['Krillion', 'Character 1', 'Character 2', 'Character 3', 'Character 5', 'Character 6', 'Character 7', 'Character 8', 'Character 9'];
   const PLAYABLE = ROSTER.slice(); // placeholders are playable for testing
   const OPEN_CHARS = ['Krillion']; // playable without a quest (for now)
   const isOpen = n => isPlaceholder(n) || OPEN_CHARS.includes(n) || save.unlocked.includes(n);
@@ -1352,7 +1353,7 @@
   function drawMenu() {
     const firstTime = save.unlocked.length === 0;
     $('menutitle').textContent = firstTime ? 'Choose your starter Character (the others unlock through quests)' : 'Choose your Character';
-    if (!chosen) chosen = PLAYABLE.find(n => firstTime ? STARTERS.includes(n) : save.unlocked.includes(n)) || null;
+    if (!chosen) chosen = 'Krillion'; // Krillion is the first character, picked by default
     $('fighters').innerHTML = ROSTER.map(n => {
       const playable = PLAYABLE.includes(n), unlocked = isOpen(n) || (firstTime && STARTERS.includes(n));
       const ok = playable && unlocked;
@@ -1360,7 +1361,7 @@
       return '<div class="sn' + (n === chosen ? ' sel' : '') + (ok ? ' ok' : ' off') + '" data-n="' + n + '">' + n + '<small>' + note + '</small></div>';
     }).join('');
     document.querySelectorAll('.sn.ok').forEach(d => d.onclick = () => { chosen = d.dataset.n; drawMenu(); });
-    if (chosen && typeof drawSkinPicker === 'function') drawSkinPicker(chosen);
+    if (chosen && typeof drawSkinPicker === 'function') setTimeout(() => drawSkinPicker(chosen), 0);
   }
   drawMenu();
   $('devunlock').onclick = () => { save.unlocked = ROSTER.slice(); writeSave(); meta.mapsUnlocked = MAPS.length - 1; writeMeta(); drawMaps(); refreshQuest(); drawMenu(); };
