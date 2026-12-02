@@ -1,0 +1,8 @@
+# Files that are kept in the repository but never put on the website
+.git
+*.zip
+README.md
+netlify.toml
+wrangler.jsonc
+.assetsignore
+.gitignore
