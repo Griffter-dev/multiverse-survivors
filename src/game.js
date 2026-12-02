@@ -212,6 +212,39 @@
     if (e.stTags !== tags) { e.stTags = tags; let el = e.bar.querySelector('q'); if (!el) { el = document.createElement('q'); e.bar.appendChild(el); } el.innerHTML = tags; }
   }
   let strikeMul = 1; // Weaken: the striking enemy deals less damage
+
+  // ---------- Enemy species (PokeBonk style: 12 per map, 3 per type; 3 possible guardians per zone) ----------
+  // tint = placeholder colour until each species gets its own sprite sheet.
+  const SP = (name, type, tint) => ({ id: name.toLowerCase().replace(/\W+/g, '_'), name, type, tint });
+  const SPECIES = {
+    desert: [SP('Cinder Scarab', 'Fire', [1.5, 0.7, 0.45]), SP('Ember Gecko', 'Fire', [1.6, 0.9, 0.5]), SP('Ash Vulture', 'Fire', [1.1, 0.8, 0.7]),
+      SP('Dune Jackal', 'Normal', [1.25, 1.05, 0.75]), SP('Burrow Hare', 'Normal', [1.2, 1.15, 0.95]), SP('Shell Tortoise', 'Normal', [1.0, 1.0, 0.75]),
+      SP('Bronze Sentry', 'Metal', [0.85, 1.1, 0.8]), SP('Gear Scorpion', 'Metal', [1.3, 1.05, 0.55]), SP('Copper Drone Beetle', 'Metal', [1.3, 0.85, 0.6]),
+      SP('Tomb Shade', 'Shadow', [0.65, 0.55, 0.95]), SP('Crypt Rat', 'Shadow', [0.6, 0.6, 0.7]), SP('Eclipse Bat', 'Shadow', [0.75, 0.6, 1.0])],
+    ocean: [SP('Reef Crab', 'Water', [0.6, 0.9, 1.5]), SP('Bubble Newt', 'Water', [0.7, 1.1, 1.4]), SP('Tide Eel', 'Water', [0.5, 0.8, 1.3]),
+      SP('Kelp Lurker', 'Nature', [0.7, 1.3, 0.7]), SP('Moss Turtle', 'Nature', [0.85, 1.2, 0.65]), SP('Coconut Crab', 'Nature', [1.15, 0.95, 0.6]),
+      SP('Frost Jelly', 'Ice', [0.85, 1.25, 1.5]), SP('Snow Gull', 'Ice', [1.3, 1.35, 1.45]), SP('Glacier Seal', 'Ice', [0.9, 1.1, 1.3]),
+      SP('Storm Ray', 'Storm', [1.3, 1.25, 0.5]), SP('Spark Puffer', 'Storm', [1.45, 1.35, 0.6]), SP('Thunder Gull', 'Storm', [1.1, 1.1, 0.7])],
+    city: [SP('Static Stray', 'Normal', [1.0, 1.0, 1.0]), SP('Alley Pigeon', 'Normal', [0.9, 0.9, 1.05]), SP('Trash Raccoon', 'Normal', [0.8, 0.8, 0.85]),
+      SP('Scrap Hound', 'Metal', [1.05, 0.9, 0.75]), SP('Rebar Spider', 'Metal', [0.8, 0.8, 0.9]), SP('Drone Wasp', 'Metal', [1.1, 1.1, 0.7]),
+      SP('Neon Wraith', 'Shadow', [0.85, 0.5, 1.2]), SP('Shadow Cat', 'Shadow', [0.5, 0.5, 0.65]), SP('Subway Ghoul', 'Shadow', [0.7, 0.75, 0.9]),
+      SP('Signal Moth', 'Mind', [1.4, 0.75, 1.15]), SP('Billboard Eye', 'Mind', [1.3, 0.6, 1.0]), SP('Echo Owl', 'Mind', [1.1, 0.85, 1.3])],
+  };
+  // One guardian is picked at random for each zone, every run.
+  const GUARDIANS = {
+    desert: [[SP('Pyre Scarab Queen', 'Fire', [1.6, 0.6, 0.4]), SP('Sandfang', 'Normal', [1.3, 1.1, 0.8]), SP('Kiln Drake', 'Fire', [1.5, 0.75, 0.5])],
+      [SP('Brass Salamander', 'Metal', [1.35, 1.0, 0.55]), SP('Forge Golem', 'Fire', [1.4, 0.8, 0.6]), SP('Sun Vulture', 'Fire', [1.5, 1.2, 0.6])],
+      [SP('Gear Scorpion King', 'Metal', [1.3, 1.1, 0.6]), SP('Pharaoh Shade', 'Shadow', [0.8, 0.65, 1.1]), SP('Obsidian Sphinx', 'Shadow', [0.55, 0.5, 0.75])]],
+    ocean: [[SP('Coral Titan', 'Water', [1.2, 0.8, 1.2]), SP('Mangrove Warden', 'Nature', [0.75, 1.3, 0.7]), SP('Riptide Shark', 'Water', [0.6, 0.85, 1.4])],
+      [SP('Iceberg Walrus', 'Ice', [0.9, 1.2, 1.45]), SP('Abyss Angler', 'Water', [0.5, 0.65, 1.2]), SP('Pearl Clam Knight', 'Water', [1.3, 1.25, 1.35])],
+      [SP('Squall Manta', 'Storm', [1.25, 1.2, 0.55]), SP('Thunderhead Crab', 'Storm', [1.4, 1.3, 0.6]), SP('Maelstrom Eel', 'Water', [0.55, 0.75, 1.35])]],
+    city: [[SP('Alpha Stray', 'Normal', [1.1, 1.0, 0.9]), SP('Dumpster King', 'Normal', [0.85, 0.9, 0.75]), SP('Gutter Shade', 'Shadow', [0.6, 0.55, 0.8])],
+      [SP('Wrecking Hound', 'Metal', [1.1, 0.85, 0.65]), SP('Crane Spider', 'Metal', [1.2, 1.1, 0.6]), SP('Platform Phantom', 'Shadow', [0.65, 0.7, 1.0])],
+      [SP('Neon Reaper', 'Shadow', [0.9, 0.5, 1.3]), SP('Broadcast Moth Queen', 'Mind', [1.4, 0.7, 1.2]), SP('Blackout Owl', 'Mind', [0.8, 0.6, 1.1])]],
+  };
+  const speciesOf = (m, type) => { const l = (SPECIES[m.id] || SPECIES.desert).filter(x => x.type === type); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
+  let zoneGuardian = null, goldenT = 0, goldenDone = false;
+  function pickZoneGuardian() { const g = (GUARDIANS[MAP.id] || GUARDIANS.desert)[Math.min(zone, 2)]; zoneGuardian = g[Math.floor(Math.random() * g.length)]; goldenT = 50 + Math.random() * 70; goldenDone = false; }
   const S = { dmg: 1, atkSpd: 1, move: 1, pickup: 1, lv: {}, crit: 0.03, critDmg: 1.5, armor: 0, regen: 0, thorns: 0, lunaMul: 1, xpMul: 1, revive: 0, luck: 0, supSlots: 2, supPower: 1, moveSlots: 3 };
   function spawnEnemy(x, z, opts = {}) {
     const g = new THREE.Group();
@@ -234,6 +267,7 @@
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
     { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
+    if (!opts.boss) { const sp = opts.species || speciesOf(MAP, e.type); if (sp) { e.species = sp; e.type = sp.type; pm.userData.base = sp.tint.slice(); pm.color.setRGB(sp.tint[0], sp.tint[1], sp.tint[2]); } }
     bar.insertAdjacentHTML('beforeend', '<s style="background:' + TYPE_COLORS[e.type] + '">' + e.type + '</s>');
     if (opts.boss) {
       e.boss = true; e.maxHp = e.hp = Math.round(1800 * DIFFS[diff].hp * (1 + 0.15 * S.dmg)); e.baseScale = 1;
@@ -560,7 +594,7 @@
       e.bar.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; e.bar.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
       e.bar.style.display = v.z < 1 ? '' : 'none';
       e.bar.querySelector('i').style.width = Math.max(0, e.hp / e.maxHp * 100) + '%';
-      e.bar.querySelector('b').textContent = e.state === 'stagger' ? 'STAGGERED' : e.state === 'windup' ? (e.t <= T.strikeCue ? (e.kind === 'yellow' ? 'PARRY NOW!' : 'DODGE NOW!') : (e.kind === 'yellow' ? 'parry...' : 'dodge...')) : '';
+      e.bar.querySelector('b').textContent = e.state === 'stagger' ? 'STAGGERED' : e.state === 'windup' ? (e.t <= T.strikeCue ? (e.kind === 'yellow' ? 'PARRY NOW!' : 'DODGE NOW!') : (e.kind === 'yellow' ? 'parry...' : 'dodge...')) : (e.nameTxt || '');
       e.bar.querySelector('b').style.color = e.kind === 'yellow' ? '#f5d76e' : '#ff5e5e';
     }
 
@@ -672,6 +706,7 @@
     zoneTime += dt;
     const lastZone = inShrine();
     if (mode === 'normal' && !lastZone) {
+      if (!goldenDone && !MAP.zones[zone].shrine && zoneTime >= goldenT) { goldenDone = true; spawnGolden(); }
       if (!guardian && !portalOpen && zoneTime >= ZONE_TIME) { popup('Time is up: the guardian wakes!', '#ff9b40'); wakeGuardian(); }
       MINIBOSS_AT.forEach((t, i) => { if (zoneTime >= t && zoneTime - dt < t) spawnMiniboss(i ? 'summoner' : 'totem'); });
     }
@@ -1591,7 +1626,7 @@
     const icon = (src, n, fw, fh, ox, oy) => 'background-image:url(' + src + ');background-size:' + (n * fw) + 'px ' + fh + 'px;background-position:' + ox + 'px ' + oy + 'px';
     const zs = MAP.zones.filter(z => !z.shrine), shrine = MAP.zones.find(z => z.shrine);
     const tchip = t => '<em class="tch" style="background:' + TYPE_COLORS[t] + '">' + t + '</em>';
-    $('ms-zones').innerHTML = zs.map((z, k) => '<div class="msz"><small>ZONE ' + (k + 1) + ' &middot; ' + z.name + '</small><p>' + zoneTypes(MAP, k).map(tchip).join('') + '</p><div><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + '"></span><span style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + ';filter:hue-rotate(' + (k * 60 + 40) + 'deg)"></span></div></div><i>&rsaquo;</i>').join('')
+    $('ms-zones').innerHTML = zs.map((z, k) => '<div class="msz"><small>ZONE ' + (k + 1) + ' &middot; ' + z.name + '</small><p>' + zoneTypes(MAP, k).map(tchip).join('') + '</p><div>' + (GUARDIANS[MAP.id] || GUARDIANS.desert)[k].map(gd => '<span title="' + gd.name + ' (' + gd.type + ')" style="' + icon(ENEMY_SPRITES.idle, EANIM.idle.n, 132, 66, -44, -20) + ';border-color:' + TYPE_COLORS[gd.type] + '"></span>').join('') + '</div><ul>' + (GUARDIANS[MAP.id] || GUARDIANS.desert)[k].map(gd => '<li>' + gd.name + '</li>').join('') + '</ul></div><i>&rsaquo;</i>').join('')
       + '<div class="msz shrine"><small>' + (shrine ? shrine.name.toUpperCase() : 'SHRINE') + ' &middot; ' + MAP.boss + '</small><p>' + tchip((MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss) + '</p><div><span style="' + icon(BOSS_SPRITES.idle, BANIM.idle.n, 80, 63, -18, -14) + '"></span></div></div>';
     document.querySelectorAll('#ms-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === runMode));
     $('ms-diffs').innerHTML = DIFFS.map((d, i) => { const lock = i > meta.diffUnlocked; return '<button data-d="' + i + '"' + (i === diff ? ' class="on"' : '') + (lock ? ' disabled' : '') + '><span>' + (lock ? '&#128274; ' : '') + d.name + '</span><small>x' + d.shards + ' Shards' + (i ? ' &middot; enemies +' + Math.round((d.hp - 1) * 100) + '% HP' : '') + '</small></button>'; }).join('');
@@ -1911,7 +1946,7 @@
     pillars.length = 0; pillarMeshes.forEach(p => p.visible = false);
     zoneMask = null; zoneN = 0;
     const sz = ARENA * (z.shrine ? 0.45 : 0.6); player.pos.set(0, groundY(0, sz), sz); player.y = 0; player.vy = 0;
-    zoneTime = 0; guardian = null; portalOpen = false;
+    zoneTime = 0; guardian = null; portalOpen = false; pickZoneGuardian();
   }
   let altarPos = null;
   function openSpot(minFromPlayer) {
@@ -1931,18 +1966,27 @@
     const altar = events.find(e => e.type === 'altar');
     if (altar) { altar.state = 'done'; scene.remove(altar.grp); altar.label.remove(); events.splice(events.indexOf(altar), 1); }
     const [ax, az] = altarPos || openSpot(10);
-    guardian = spawnEnemy(ax, az + 2, { elite: true, onDeath: () => { popup('GUARDIAN DEFEATED!', '#f5d76e'); openPortal(); } });
+    if (!zoneGuardian) pickZoneGuardian();
+    guardian = spawnEnemy(ax, az + 2, { elite: true, species: zoneGuardian, onDeath: () => { popup('GUARDIAN DEFEATED!', '#f5d76e'); openPortal(); } });
     guardian.maxHp = guardian.hp = guardian.maxHp * 3; guardian.dmg = Math.round(T.enemyDmg * 2); guardian.g.scale.setScalar(2.2); guardian.baseScale = 2.2;
     guardian.maxHp = guardian.hp = Math.round(guardian.maxHp * (1 + zone * 0.6));
-    guardian.bar.querySelector('b').textContent = MAP.zones[zone].name + ' Guardian';
-    popup('THE GUARDIAN AWAKENS!', '#ff9b40'); shake(0.4, 0.5);
+    guardian.nameTxt = guardian.bar.querySelector('b').textContent = zoneGuardian.name;
+    { const tg = guardian.bar.querySelector('s'); if (tg) { tg.textContent = zoneGuardian.type; tg.style.background = TYPE_COLORS[zoneGuardian.type]; } }
+    popup(zoneGuardian.name.toUpperCase() + ' AWAKENS!', '#ff9b40'); shake(0.4, 0.5);
+  }
+  // Rare golden encounter: a gold version of one of this zone's species. Tough, worth Gold and a free chest. Can't be captured.
+  function spawnGolden() {
+    const [x, z] = openSpot(10); const zt = zoneTypes(MAP, zone); const sp = speciesOf(MAP, zt[Math.floor(Math.random() * 2)]); if (!sp) return;
+    const e = spawnEnemy(x, z, { elite: true, species: sp, onDeath: () => { coins += 60; popup('+60 Gold from the golden ' + sp.name + '!', '#ffd23f'); spawnEventNear('chest', 1.5, { free: true }); } });
+    e.maxHp = e.hp = e.maxHp * 2; e.golden = true; e.pm.userData.base = [1.9, 1.6, 0.45]; e.pm.color.setRGB(1.9, 1.6, 0.45);
+    e.nameTxt = e.bar.querySelector('b').textContent = 'Golden ' + sp.name; popup('A golden ' + sp.name + ' appeared!', '#ffd23f');
   }
   function spawnMiniboss(kind) {
     const [x, z] = openSpot(8);
     const e = spawnEnemy(x, z, { elite: true });
     e.maxHp = e.hp = e.maxHp * 2; e.g.scale.setScalar(1.8); e.baseScale = 1.8;
-    if (kind === 'totem') { e.speed = 0.6; e.dmg = Math.round(T.enemyDmg * 1.8); e.bar.querySelector('b').textContent = 'Totem'; popup('A Totem appeared!', '#ff9b40'); }
-    else { e.summoner = true; e.speed = 1.4; e.bar.querySelector('b').textContent = 'Summoner'; popup('A Summoner appeared!', '#ff9b40'); }
+    if (kind === 'totem') { e.speed = 0.6; e.dmg = Math.round(T.enemyDmg * 1.8); e.nameTxt = e.bar.querySelector('b').textContent = 'Totem'; popup('A Totem appeared!', '#ff9b40'); }
+    else { e.summoner = true; e.speed = 1.4; e.nameTxt = e.bar.querySelector('b').textContent = 'Summoner'; popup('A Summoner appeared!', '#ff9b40'); }
   }
   function openPortal(final) {
     portalOpen = true;
@@ -2092,7 +2136,7 @@
     if (!e) return;
     e.alpha = true; e.alphaName = 'Alpha ' + MAP.alphaName; e.alphaPassive = ALPHA_PASSIVES[Math.floor(Math.random() * ALPHA_PASSIVES.length)];
     e.maxHp = e.hp = e.maxHp * 1.6; e.g.scale.setScalar(1.8); e.baseScale = 1.8; e.pm.userData.base = [1.3, 1.15, 0.6]; e.mat.emissive.setHex(0);
-    e.bar.querySelector('b').textContent = e.alphaName; popup('An Alpha appeared!', '#ffd23f');
+    e.nameTxt = e.bar.querySelector('b').textContent = e.alphaName; popup('An Alpha appeared!', '#ffd23f');
   }
   function captureAlpha(ev) {
     if (supports.length >= S.supSlots) return popup('Support slots full (' + S.supSlots + ')', '#ff9b8a');

@@ -266,6 +266,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 .msz{background:#2b2650;border-radius:12px;padding:5px 10px;text-align:center}.msz small{font-size:11px;font-weight:bold;color:#cfc8ff}
 .msz div{display:flex;gap:6px;margin-top:3px;justify-content:center}.msz span{width:44px;height:44px;border-radius:50%;background-color:#3a3470;background-repeat:no-repeat;image-rendering:pixelated;border:2px solid #5a52a0}
 .msz p{margin:3px 0 0;display:flex;gap:3px;justify-content:center}.tch{font:bold 10px 'Trebuchet MS',sans-serif;font-style:normal;color:#111;border-radius:6px;padding:1px 6px}
+.msz ul{margin:3px 0 0;padding:0;list-style:none;font-size:9px;color:#cfc8ff;line-height:1.15}.msz span{width:38px!important;height:38px!important}
 .msz.shrine{background:#4a3c14;border:2px solid #ffd23f}.msz.shrine small{color:#ffd23f}
 #ms-prep{position:absolute;right:1.8vw;top:27vh;width:31vw;height:68vh;background:#1b1834;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 0 #0c0a1c}
 .mp-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 18px,transparent 18px 36px),#7b2ff2;font:900 22px 'Trebuchet MS',sans-serif}.mp-h span{font-size:14px}
@@ -320,7 +321,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 <div id="msel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Choose map</span></div><div id="ms-tabs"></div>
  <div id="ms-view"><div id="ms-region"><small>MAP</small><h2 id="ms-name"></h2><div id="ms-tags"></div></div>
   <div id="ms-you"><img id="ms-yimg"><div><small>Your character</small><b id="ms-yname"></b><span id="ms-ytag" class="chip"></span></div><button id="ms-change">Change</button></div>
-  <div id="ms-guard"><small>GUARDIANS &middot; one per zone, then the shrine boss</small><div id="ms-zones"></div></div></div>
+  <div id="ms-guard"><small>GUARDIANS &middot; every run, one at random per zone</small><div id="ms-zones"></div></div></div>
  <div id="ms-prep"><div class="mp-h">Prepare run <span id="ms-pmap"></span></div><div class="mp-l">MODE</div>
   <div id="ms-modes"><button data-m="normal" class="on">Classic<small>Zones, guardians and shrine</small></button><button data-m="endless">Survival<small>Endless: hordes and milestones</small></button></div>
   <div class="mp-l">DIFFICULTY</div><div id="ms-diffs"></div><button id="ms-start" class="bigbtn">Start! <kbd>Enter</kbd></button></div></div>
