@@ -398,6 +398,9 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 #cpmsg{color:#ffb3c7!important}.cpnote{font-size:12px!important}
 .cptag{position:fixed;transform:translate(-50%,-100%);pointer-events:none;font:bold 13px 'Trebuchet MS',sans-serif;color:#9fe8ff;text-shadow:0 1px 2px #000,0 0 3px #000;text-align:center;z-index:3}
 .cptag i{display:block;width:56px;height:5px;background:#000;margin:2px auto 0;border:1px solid #333}.cptag u{display:block;height:100%;background:#3fd46a}
+#downed{display:none;position:fixed;left:50%;bottom:calc(16 * var(--vh, 1vh));transform:translateX(-50%);z-index:20;background:rgba(40,8,16,.88);border:2px solid #ff5e5e;border-radius:14px;padding:10px 22px;text-align:center;font-family:'Trebuchet MS',sans-serif;color:#fff;min-width:300px;cursor:pointer}
+#downed b{display:block;font-size:22px;color:#ff5e5e;letter-spacing:2px}#downed span{display:block;font-size:14px;margin:4px 0;color:#ffd6dc}#downed i{display:block;height:8px;background:#000;border-radius:4px;overflow:hidden;margin:6px 0}#downed u{display:block;height:100%;width:0;background:#ffd23f}#downed small{color:#bfb6e8}
+.cptag.down{color:#ff8a9a}.cptag em{display:block;font-style:normal;font-size:11px;color:#ffd23f}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -463,6 +466,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
  <div id="htoast"></div>
 </div>
 <div id="ultcut"></div>
+<div id="downed"><b>YOU'RE DOWN</b><span id="dnhelp"></span><i><u id="dnfill"></u></i><small id="dnwatch"></small></div>
 <div id="coopm" class="ovl"><div id="cpbox"><h2>Play with friends</h2>
  <div id="cpjoin"><p>Host a room and share its code, or join a friend's room. Up to 4 players.</p><button id="cphost" class="cpb pri">Host a room</button>
   <div class="cprow"><input id="cpin" maxlength="4" placeholder="Room code"><button id="cpgo" class="cpb">Join</button></div></div>

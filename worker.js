@@ -176,7 +176,7 @@ function roomMessage(socks, ws, raw) {
     return;
   }
   if (m.t === 'char') { me.char = String(m.char || '').slice(0, 24); ws.serializeAttachment(me); }
-  if (['start', 'lobby', 'zone', 'win', 'altar', 'portal'].includes(m.t) && !me.host) return; // only the host runs the map: start, zones, altar, portal, win
+  if (['start', 'lobby', 'zone', 'win', 'altar', 'portal', 'over'].includes(m.t) && !me.host) return; // only the host runs the map: start, zones, altar, portal, win
   m.id = me.id; const out = JSON.stringify(m);
   for (const w of socks) if (w !== ws) { try { w.send(out); } catch (e) {} }
 }

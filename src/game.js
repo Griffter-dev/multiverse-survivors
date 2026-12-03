@@ -522,7 +522,13 @@
     }
     else if (player.attackT <= 0 && player.dodgeT <= 0) setAnim('hit');
   }
+  // In co-op you get knocked down instead: a teammate revives you by standing next to you. The run ends when everyone is down.
   function die() {
+    if (coop.started && !coop.over && coopCount() > 1 && inGame) return coopDown();
+    realDie();
+  }
+  function realDie() {
+    player.downed = false; $('downed').style.display = 'none';
     player.dead = true; setAnim('death'); document.exitPointerLock(); clearKrill();
     if (exped && exped.bag) { popup('Your bag was lost (' + exped.bag + ' Shards)', '#ff9b8a'); exped.bag = 0; drawBag(); }
     $('stats').textContent = 'Survived ' + fmtTime(runTime) + '  ·  Level ' + level + '  ·  ' + kills + ' kills';
@@ -735,16 +741,18 @@
 
     // Camera follow
     const dist = 7.5;
+    if (player.downed && tapped('jump')) coop.spec++; // while down: Space switches which teammate you watch
+    const cp = coopCamTarget();
     camera.position.set(
-      player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
-      1 + player.pos.y + Math.sin(camPitch) * dist,
-      player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
+      cp.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+      1 + cp.y + Math.sin(camPitch) * dist,
+      cp.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
     if (shakeT > 0) {
       shakeT -= dt;
       camera.position.x += (Math.random() - 0.5) * shakeAmp; camera.position.y += (Math.random() - 0.5) * shakeAmp;
       if (shakeT <= 0) shakeAmp = 0;
     }
-    camera.lookAt(player.pos.x, 1.3 + player.pos.y, player.pos.z);
+    camera.lookAt(cp.x, 1.3 + cp.y, cp.z);
     for (const m of swayMats) m.uniforms.time.value = clock.elapsedTime || performance.now() / 1000;
     updateFx(dt);
 
@@ -821,7 +829,7 @@
     spawnT -= dt;
     if (!coopGuest() && spawnT <= 0 && enemies.length < cap * (1 + 0.5 * (coopCount() - 1))) { spawnAroundPlayer(); if (runTime > 60) spawnAroundPlayer(); spawnT = Math.max(0.5, T.spawnEvery - runTime / 120) / DIFFS[diff].spawn; }
     // XP shards: magnet + pickup
-    for (const s of coopFrozen ? [] : shards.slice()) {
+    for (const s of coopFrozen || player.dead ? [] : shards.slice()) {
       s.rotation.y += dt * 3;
       const d = Math.hypot(player.pos.x - s.position.x, player.pos.z - s.position.z);
       if (d < T.pickupRange * S.pickup) s.position.lerp(new THREE.Vector3(player.pos.x, player.pos.y + 0.6, player.pos.z), Math.min(1, dt * 10));
@@ -1218,6 +1226,7 @@
     else if (m.t === 'altar' && !coop.host) { coop.altarAt = [m.x, m.z]; const a = events.find(v => v.type === 'altar'); if (a) { a.grp.position.set(m.x, groundY(m.x, m.z), m.z); altarPos = [m.x, m.z]; } }
     else if (m.t === 'portal' && !coop.host) { if (!events.some(v => v.type === 'portal')) openPortal(m.final, [m.x, m.z]); }
     else if (m.t === 'zone' && !coop.host) { coop.altarAt = null; coop.statics.clear(); if (m.z === zone + 1) nextZone(); }
+    else if (m.t === 'over' && !coop.host) { if (!coop.over) { coop.over = true; realDie(); } }
     else if (m.t === 'win' && !coop.host) { if ($('win').style.display !== 'flex') winRun(); }
     else if (m.t === 'req' && coop.host && inGame) {
       if (m.a === 'altar' && mode === 'normal' && !guardian && !portalOpen) wakeGuardian();
@@ -1237,7 +1246,7 @@
     $('cpstart').textContent = okMode ? 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival' }[runMode]) : 'Co-op works in Classic and Survival for now: pick one';
   }
   function coopStart(m) {
-    coop.started = true; $('coopm').style.display = 'none';
+    coop.started = true; coop.over = false; $('coopm').style.display = 'none';
     if (typeof m.map === 'number') { mapIdx = m.map; MAP = MAPS[m.map]; } runMode = m.mode || runMode; if (typeof m.diff === 'number') diff = m.diff;
     hideScreens(); document.querySelector('.modebtn[data-mode=' + runMode + ']').onclick();
     toast('Co-op run started with ' + Object.keys(coop.players).length + ' players');
@@ -1257,15 +1266,33 @@
     const r = coop.remotes[m.id] || makeRemote(m.id); if (!r) return;
     r.tx = m.x; r.ty = m.y || 0; r.tz = m.z; if (!r.seen) { r.x = m.x; r.z = m.z; r.seen = true; }
     if (m.a !== r.anim) { r.anim = ANIM[m.a] ? m.a : 'idle'; r.animT = 0; } r.flip = !!m.f; r.hp = m.hp; r.mhp = m.mhp; r.fz = !!m.fz;
+    if (m.dn && !r.dn && coop.players[m.id]) toast(coop.players[m.id].name + ' is down! Stand next to them to revive');
+    r.dn = !!m.dn; r.rv = m.rv || 0;
   }
+  const REVIVE_TIME = 3, REVIVE_RANGE = 2.6;
   function coopTick(dt) {
     if (!coop.started) return;
+    if (player.downed) {
+      let helping = 0;
+      for (const id in coop.remotes) { const r = coop.remotes[id]; if (r.seen && !r.dn && r.hp > 0 && !r.fz && Math.hypot(r.x - player.pos.x, r.z - player.pos.z) < REVIVE_RANGE) helping++; }
+      coop.reviveT = helping ? coop.reviveT + dt * (1 + 0.5 * (helping - 1)) : Math.max(0, coop.reviveT - dt * 0.5);
+      $('dnfill').style.width = Math.min(100, coop.reviveT / REVIVE_TIME * 100) + '%';
+      $('dnhelp').textContent = helping ? 'Being revived...' : 'A teammate can revive you by standing next to you.';
+      const w = coopSpecList()[coop.spec % Math.max(1, coopSpecList().length)];
+      $('dnwatch').textContent = w ? 'Watching ' + (coop.players[w] ? coop.players[w].name : '') + ' · Space (or tap here) to switch' : '';
+      if (coop.reviveT >= REVIVE_TIME) coopRevive(0.4);
+    }
+    // the host ends the run when every player is down
+    if (coop.host && inGame && !coop.over && player.downed) {
+      const alive = Object.values(coop.remotes).some(r => r.seen && !r.dn && r.hp > 0);
+      if (!alive) { coop.over = true; coopSend({ t: 'over' }); realDie(); }
+    }
     coop.sendT -= dt;
     if (coop.sendT <= 0 && inGame) {
       coop.sendT = 0.1;
-      const m = { t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), a: player.anim, f: player.flip ? 1 : 0, hp: Math.round(player.hp), mhp: player.maxHp, fz: paused ? 1 : 0 };
+      const m = { t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), a: player.anim, f: player.flip ? 1 : 0, hp: Math.round(player.hp), mhp: player.maxHp, fz: paused ? 1 : 0, dn: player.downed ? 1 : 0, rv: player.downed ? +(coop.reviveT / REVIVE_TIME).toFixed(2) : 0 };
       if (coop.host) {
-        m.z = zone; m.en = []; m.nw = [];
+        m.zn = zone; m.en = []; m.nw = [];
         for (const e of enemies) { if (e.dead) continue;
           m.en.push([e.nid, +e.g.position.x.toFixed(1), +e.g.position.z.toFixed(1), Math.max(0, Math.round(e.hp)), ({ chase: 0, windup: 1, stagger: 2, phase: 3 }[e.state] || 0) * 4 + (e.kind === 'red' ? 2 : 0) + (e.state === 'windup' && e.t <= T.strikeCue ? 1 : 0)]);
           if (!e.sentS || coop.needStatic.has(e.nid)) { e.sentS = true; m.nw.push(ghostStatic(e)); } }
@@ -1290,10 +1317,33 @@
       r.mesh.scale.set(w, h, 1); r.mesh.position.set(r.x, gy + h / 2 + r.y, r.z); r.mesh.rotation.set(0, camYaw, 0);
       const v = new THREE.Vector3(r.x, gy + h + 0.4, r.z); v.project(camera);
       r.tag.style.display = v.z < 1 ? '' : 'none'; r.tag.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; r.tag.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
-      r.tag.innerHTML = esc(coop.players[id] ? coop.players[id].name : '') + (r.mhp ? '<i><u style="width:' + Math.max(0, Math.min(100, r.hp / r.mhp * 100)) + '%"></u></i>' : '');
+      r.tag.classList.toggle('down', r.dn);
+      r.tag.innerHTML = esc(coop.players[id] ? coop.players[id].name : '') + (r.dn ? '<em>DOWN · stand next to them to revive</em><i><u style="width:' + Math.round(r.rv * 100) + '%;background:#ffd23f"></u></i>'
+        : r.mhp ? '<i><u style="width:' + Math.max(0, Math.min(100, r.hp / r.mhp * 100)) + '%"></u></i>' : '');
     }
   }
 
+
+  // ----- knocked down / revive -----
+  function coopDown() {
+    player.dead = true; player.downed = true; player.hp = 0; coop.reviveT = 0; coop.spec = 0;
+    setAnim('death'); player.attackT = 0; player.skillT = 0; clearKrill();
+    $('downed').style.display = 'block'; popup('KNOCKED DOWN!', '#ff5e5e'); shake(0.3, 0.5);
+  }
+  function coopRevive(frac) {
+    if (!player.downed) return;
+    player.downed = false; player.dead = false; coop.reviveT = 0;
+    player.hp = Math.max(1, Math.round(player.maxHp * frac)); player.iframeT = 2; setAnim('idle');
+    $('downed').style.display = 'none'; popup('REVIVED!', '#7bff8a'); spawnFx('burst', player.pos.x, player.pos.z, 3, false, 1);
+  }
+  const coopSpecList = () => Object.keys(coop.remotes).filter(id => { const r = coop.remotes[id]; return r.seen && !r.dn && r.hp > 0; });
+  // where the camera looks: yourself, or the teammate you're watching while you're down
+  function coopCamTarget() {
+    if (!player.downed) return player.pos;
+    const l = coopSpecList(); if (!l.length) return player.pos;
+    const r = coop.remotes[l[coop.spec % l.length]];
+    return { x: r.x, y: groundY(r.x, r.z), z: r.z };
+  }
   // ----- shared enemies -----
   // Where new enemies appear: around a random living player.
   function coopSpawnCenter() {
@@ -1335,7 +1385,7 @@
   function removeGhost(e) { e.dead = true; e.bar.remove(); scene.remove(e.g); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); coop.ghosts.delete(e.nid); }
   // a guest applies the host's enemy list: move copies, add new ones, play kills, drop the ones that left
   function coopSnap(m) {
-    if (!inGame || m.z !== zone) return;
+    if (!inGame || m.zn !== zone) return;
     if (m.nw) for (const st of m.nw) coop.statics.set(st[0], st);
     if (m.k) for (const nid of m.k) { const e = coop.ghosts.get(nid); if (e && !e.dead) killEnemy(e); coop.statics.delete(nid); }
     const seen = new Set();
@@ -1395,6 +1445,7 @@
   // lobby window
   $('ms-coop').onclick = () => { $('coopm').style.display = 'flex'; drawLobby(); };
   $('cpclose').onclick = () => $('coopm').style.display = 'none';
+  $('downed').onclick = () => coop.spec++;
   $('cphost').onclick = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; coopConnect(c); };
   $('cpgo').onclick = () => { const c = $('cpin').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) { $('cpmsg').textContent = 'Room codes are 4 letters.'; return; } coopConnect(c); };
   $('cpin').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('cpgo').onclick(); }; $('cpin').onkeyup = e => e.stopPropagation();
@@ -2663,7 +2714,7 @@
     paused = true;
     const f = $('fade'); f.style.opacity = 1;
     setTimeout(() => {
-      clearZoneObjects(); clearKrill(); zone++; applyZone(); if (!inShrine()) { placeEvents(); placeAltar(); } setupHud();
+      clearZoneObjects(); clearKrill(); zone++; applyZone(); if (player.downed) coopRevive(0.5); if (!inShrine()) { placeEvents(); placeAltar(); } setupHud();
       supports.forEach((s, i) => s.g.position.set(player.pos.x + i * 1.5 - 0.75, 0, player.pos.z + 2));
       popup(inShrine() ? 'THE SHRINE: ' + MAP.zones[zone].name.toUpperCase() : 'ZONE ' + (zone + 1) + ': ' + MAP.zones[zone].name.toUpperCase(), '#f5d76e');
       f.style.opacity = 0; paused = false; clock.getDelta(); down.clear();
