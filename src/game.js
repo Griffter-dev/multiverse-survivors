@@ -1931,7 +1931,11 @@
   const stat = k => S.st && S.st[k] != null ? S.st[k] : 70;
   const statMul = k => (stat(k) + 70) / 140;
   const MOVE_STAT = { A: ['atk'], SA: ['spa'], 'A+SA': ['atk', 'spa'], 'A+S': ['atk', 'spe'], SD: ['spd'], S: ['spe'] };
-  function moveMul(sk) { const ks = MOVE_STAT[sk && sk.stat] || ['atk']; return ks.reduce((a, k) => a + statMul(k), 0) / ks.length * (1 + ((S.mvB || {})[sk && sk.id] || 0)); }
+  // One stat per move. A move tagged with two stats uses its first (Attack). Only a fused move (two maxed moves combined)
+  // scales with two stats: its own and its partner's.
+  function moveMul(sk) {
+    const one = x => (MOVE_STAT[x && x.stat] || ['atk'])[0], f = sk && S.fused && S.fused[sk.id];
+    const ks = f && f.partner ? [...new Set([one(sk), one(f.partner)])] : [one(sk)]; return ks.reduce((a, k) => a + statMul(k), 0) / ks.length * (1 + ((S.mvB || {})[sk && sk.id] || 0)); }
   const defMul = k => 140 / (stat(k) + 70);
   const speMul = () => (stat('spe') + 210) / 280;
   const skillsOf = n => { const set = SKILL_SETS[n] || (SKILL_SETS[n] = PLACEHOLDER_SKILLS()); if (!set.skill0) set.skill0 = basicMove(n); return set; };
