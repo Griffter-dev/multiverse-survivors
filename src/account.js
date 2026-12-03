@@ -87,7 +87,8 @@
     try { return await call('/api/leaderboard', 'POST', { board, value, character }); } catch (e) { return null; }
   }
   async function board(b) { const r = await call('/api/leaderboard?board=' + b, 'GET'); return r.entries || []; }
-  window.NX_ACCOUNT = { open, push, submitScore, board, user: () => ls.get(U) };
+  const clan = (act, body) => call('/api/clan/' + act, body ? 'POST' : 'GET', body);
+  window.NX_ACCOUNT = { open, push, submitScore, board, clan, user: () => ls.get(U) };
   addEventListener('DOMContentLoaded', () => {
     if (!el) build(); draw();
     const bar = document.querySelector('#htop .hbar'); if (bar) { bar.style.cursor = 'pointer'; bar.title = 'Account'; bar.addEventListener('click', open); }

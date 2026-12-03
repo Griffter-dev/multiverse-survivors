@@ -1037,14 +1037,34 @@
   const LB = { tower: ['Highest Tower floor', v => 'Floor ' + v], exped: ['Biggest Expedition bag', v => v + ' Shards'],
     clear_desert: ['Fastest Desert Ruins clear', v => fmtTime(v)], clear_ocean: ['Fastest Ocean clear', v => fmtTime(v)], clear_city: ['Fastest Ruined City clear', v => fmtTime(v)] };
   let lbBoard = 'tower';
+  const esc = t => String(t == null ? '' : t).replace(/[<>&"]/g, '');
+  async function drawMyClan(A, me) {
+    if (!me) { $('lblist').innerHTML = '<p style="color:#a9a2d6">Log in (top right) to create or join a clan.</p>'; return; }
+    const r = await A.clan('me'), c = r.clan, err = m => { const e = $('clerr'); if (e) e.textContent = m; };
+    if (c) {
+      $('lblist').innerHTML = '<div class="cf"><h3><span class="tg">[' + esc(c.tag) + ']</span>' + esc(c.name) + '</h3><span>Invite code (share it with friends): <code>' + esc(c.code) + '</code></span><small>Leader: ' + esc(c.owner) + ' · ' + c.members.length + ' / 20 members</small></div>'
+        + c.members.map((m, i) => '<div class="lbr"><i>' + (i + 1) + '</i><span><b>' + esc(m) + '</b></span><em></em></div>').join('')
+        + '<div class="cf"><button class="sec" id="clleave">Leave clan</button><small id="clerr"></small></div>';
+      $('clleave').onclick = async () => { await A.clan('leave', {}); drawLeaderboard(); };
+    } else {
+      $('lblist').innerHTML = '<div class="cf"><h3>Join a clan</h3><input id="clcode" placeholder="Invite code" maxlength="6"><button id="cljoin">Join</button></div>'
+        + '<div class="cf"><h3>Create a clan</h3><input id="clname" placeholder="Clan name" maxlength="24"><input id="cltag" placeholder="Tag (3-5 letters)" maxlength="5"><button id="clmake">Create</button></div><small id="clerr" style="color:#ffb3c7"></small>';
+      $('lbbox').querySelectorAll('input').forEach(i => { i.onkeydown = e => e.stopPropagation(); i.onkeyup = e => e.stopPropagation(); });
+      $('cljoin').onclick = async () => { try { await A.clan('join', { code: $('clcode').value }); drawLeaderboard(); } catch (e) { err(e.message); } };
+      $('clmake').onclick = async () => { try { await A.clan('create', { name: $('clname').value, tag: $('cltag').value }); drawLeaderboard(); } catch (e) { err(e.message); } };
+    }
+  }
   async function drawLeaderboard() {
     document.querySelectorAll('#lbtabs button').forEach(b => b.classList.toggle('on', b.dataset.b === lbBoard));
     const A = window.NX_ACCOUNT, me = A && A.user();
-    $('lbnote').textContent = LB[lbBoard][0] + (me ? '' : '  ·  Log in (top right) to get on the board');
+    $('lbnote').textContent = lbBoard === 'clans' ? 'Clans ranked by members\' Tower floors (x10) plus Expedition bags' : lbBoard === 'myclan' ? 'Your clan' : LB[lbBoard][0] + (me ? '' : '  ·  Log in (top right) to get on the board');
     $('lblist').innerHTML = '<p style="color:#a9a2d6">Loading...</p>';
     try {
+      if (lbBoard === 'myclan') return await drawMyClan(A, me);
+      if (lbBoard === 'clans') { const r = await A.clan('top'); const l = r.entries || [];
+        $('lblist').innerHTML = l.length ? l.map((e, i) => '<div class="lbr r' + (i + 1) + '"><i>' + (i + 1) + '</i><span><b><span class="tg">[' + esc(e.tag) + ']</span>' + esc(e.name) + '</b><small>' + e.members + ' members</small></span><em>' + e.v + ' pts</em></div>').join('') : '<p style="color:#a9a2d6">No clans on the board yet.</p>'; return; }
       const list = await A.board(lbBoard);
-      $('lblist').innerHTML = list.length ? list.map((e, i) => '<div class="lbr r' + (i + 1) + (me && e.u.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + (i + 1) + '</i><span><b>' + e.u.replace(/</g, '') + '</b><small>' + (e.c || '').replace(/</g, '') + '</small></span><em>' + LB[lbBoard][1](e.v) + '</em></div>').join('')
+      $('lblist').innerHTML = list.length ? list.map((e, i) => '<div class="lbr r' + (i + 1) + (me && e.u.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + (i + 1) + '</i><span><b>' + (e.g ? '<span class="tg">[' + esc(e.g) + ']</span>' : '') + esc(e.u) + '</b><small>' + (e.c || '').replace(/</g, '') + '</small></span><em>' + LB[lbBoard][1](e.v) + '</em></div>').join('')
         : '<p style="color:#a9a2d6">No scores yet. Be the first!</p>';
     } catch (e) { $('lblist').innerHTML = '<p style="color:#ffb3c7">' + (e.message || 'Could not load the leaderboard.') + '</p>'; }
   }

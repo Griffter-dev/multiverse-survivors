@@ -324,6 +324,9 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 .lbr{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#1c1838;margin-bottom:5px}.lbr b{font-size:16px}.lbr small{color:#a9a2d6;display:block}.lbr i{font-style:normal;font-weight:900;text-align:center;font-size:18px;color:#cfc8ff}
 .lbr.r1 i{color:#ffd23f}.lbr.r2 i{color:#dfe6f5}.lbr.r3 i{color:#ff9b6a}.lbr.me{outline:2px solid #2fd6ff}.lbr em{font-style:normal;font-weight:bold;color:#ffd23f}
 #lbclose{margin-top:10px;border:0;border-radius:12px;padding:10px;background:#2f2a5a;color:#fff;font:bold 15px 'Trebuchet MS',sans-serif;cursor:pointer}
+#lbbox .cf{display:flex;flex-direction:column;gap:8px;background:#1c1838;border-radius:12px;padding:12px;margin-bottom:8px}#lbbox .cf input{padding:9px 10px;border-radius:9px;border:1.5px solid #4a42a0;background:#0f0c26;color:#fff;font:15px 'Trebuchet MS',sans-serif}
+#lbbox .cf button{border:0;border-radius:10px;padding:9px;background:linear-gradient(100deg,#b03cff,#2fd6ff);color:#fff;font:bold 15px 'Trebuchet MS',sans-serif;cursor:pointer}#lbbox .cf button.sec{background:#5a2a3a}#lbbox .cf h3{margin:0}#lbbox .cf code{font-size:20px;color:#ffd23f;letter-spacing:3px}
+.lbr .tg{color:#2fd6ff;margin-right:4px}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -387,7 +390,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  </div>
  <div id="htoast"></div>
 </div>
-<div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
+<div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button><button data-b="clans">Clans</button><button data-b="myclan">My clan</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
 <div id="forge" class="ovl"><div id="forgebox"></div></div>
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
  <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>
