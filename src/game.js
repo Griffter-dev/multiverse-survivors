@@ -1184,7 +1184,7 @@
   function ultCutIn(sk) {
     const m = CHAR_META[fighter] || {}, el = $('ultcut');
     el.style.setProperty('--uc', m.color || '#a35cff');
-    el.innerHTML = '<div class="ucband"><img src="' + charPortrait(fighter) + '"><div><small>ULTIMATE</small><b>' + sk.name + '</b><span>' + fighter + '</span></div></div><div class="ucflash"></div>';
+    el.innerHTML = '<div class="ucband"><div class="ucport"><img src="' + charPortrait(fighter) + '"></div><div class="uctxt"><small>ULTIMATE!</small><b>' + sk.name + '</b></div></div><div class="ucflash"></div>';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     slowT = 0.75; shake(0.4, 0.6);
     clearTimeout(ultCutIn.t); ultCutIn.t = setTimeout(() => el.classList.remove('on'), 1400);
@@ -2086,6 +2086,62 @@
         descUp: 'More damage, shorter cooldown' + (sk.aoe ? ', bigger area' : '') });
     }
   }
+
+  // ---------- Card art ----------
+  // Move cards play the move itself: the character's real animation for that move, with effects in the move's colour.
+  // Tonics are potion bottles and items have their own drawn icons (all original art).
+  const CARD_FX = { basic_Krillion: ['#ffb347', 'sparks'], plankton: ['#3ee6c4', 'spores'], schooler: ['#ff6b6b', 'swarm'], tooclever: ['#a9b8ff', 'ring'], deepcut: ['#ff7a90', 'slash'], krillion: ['#ffd23f', 'burst'],
+    basic_Noctia: ['#ffe27a', 'stars'], umbrellaescape: ['#b9a6ff', 'wind'], nocspin: ['#ffe27a', 'stars'], barrage: ['#9f86ff', 'slash'], myeye: ['#ffcf4a', 'ring'], banished: ['#8a5cff', 'burst'] };
+  const fxDots = n => { let h = ''; for (let i = 0; i < n; i++) h += '<b class="cpt" style="--i:' + i + '"></b>'; return h; };
+  function moveArt(id) {
+    const key = id.replace(/^fuse_/, ''), a = typeof CARD_ART !== 'undefined' && CARD_ART[key], fx = CARD_FX[key] || ['#ffd23f', 'sparks'];
+    if (!a) { const ic = typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[key]; return '<div class="cart fx-' + fx[1] + '" style="--fc:' + fx[0] + '"><div class="crays"></div>' + (ic ? '<img class="cico" src="' + ic + '">' : '') + fxDots(10) + '</div>'; }
+    const sc = Math.min(196 / a.w, 112 / a.h, 2.4), dw = Math.round(a.w * sc), dh = Math.round(a.h * sc);
+    return '<div class="cart fx-' + fx[1] + '" style="--fc:' + fx[0] + '"><div class="crays"></div><div class="cglow"></div>'
+      + '<div class="cspr" style="width:' + dw + 'px;height:' + dh + 'px;background-image:url(' + a.src + ');background-size:' + dw * a.n + 'px ' + dh + 'px;--n:' + a.n + ';--dw:' + dw + 'px;animation-duration:' + (a.n / a.fps + 0.35).toFixed(2) + 's"></div>'
+      + fxDots(10) + '</div>';
+  }
+  // Tonics: potion bottles, one colour and symbol per stat
+  const TONIC_LOOK = { hp: ['#ff5a7a', 'M32 44 C20 35 14 29 14 23 a8 8 0 0 1 18-3 a8 8 0 0 1 18 3 c0 6-6 12-18 21z'],
+    atk: ['#ff8a3d', 'M22 42 L40 18 l4 3 -18 24z M18 40 l8 8 M38 16 l8 -4 -4 8z'],
+    def: ['#f5c542', 'M32 14 l14 5 v10 c0 9-6 15-14 19 c-8-4-14-10-14-19 v-10z'],
+    spa: ['#4fa3ff', 'M32 12 l5 11 12 1 -9 8 3 12 -11-6 -11 6 3-12 -9-8 12-1z'],
+    spd: ['#3fd48a', 'M32 12 l12 12 -12 22 -12-22z M20 24 h24'],
+    spe: ['#b67bff', 'M36 10 L22 32 h9 l-4 20 15-25 h-9z'],
+    luck: ['#7bd94a', 'M14 24 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M26 18 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M38 24 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M26 32 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M32 38 q2 8 -4 12'] };
+  function tonicArt(st) {
+    const [c, sym] = TONIC_LOOK[st] || TONIC_LOOK.hp;
+    return '<div class="cart tonicart fx-bubbles" style="--fc:' + c + '"><div class="crays"></div><div class="cglow"></div>'
+      + '<svg class="bottle" viewBox="0 0 64 80"><defs><linearGradient id="lq' + st + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".95"/><stop offset="1" stop-color="' + c + '" stop-opacity=".55"/></linearGradient></defs>'
+      + '<rect x="25" y="4" width="14" height="9" rx="3" fill="#8a5a33" stroke="#3a2412" stroke-width="2"/><rect x="23" y="12" width="18" height="8" rx="2" fill="#d9ecff" fill-opacity=".35" stroke="#e8f4ff" stroke-width="2"/>'
+      + '<path d="M24 20 h16 v6 c10 4 16 12 16 23 c0 14-11 25-24 25 s-24-11-24-25 c0-11 6-19 16-23z" fill="#cfe6ff" fill-opacity=".18" stroke="#eaf5ff" stroke-width="2.5"/>'
+      + '<path d="M11 46 c6 3 12-2 21 0 s15 4 21 0 c0 13-10 23-21 23 s-21-10-21-23z" fill="url(#lq' + st + ')"/>'
+      + '<circle cx="22" cy="56" r="2.2" fill="#fff" opacity=".7"><animate attributeName="cy" values="64;44;64" dur="2.2s" repeatCount="indefinite"/></circle><circle cx="40" cy="60" r="1.6" fill="#fff" opacity=".6"><animate attributeName="cy" values="66;46;66" dur="1.7s" repeatCount="indefinite"/></circle>'
+      + '<g transform="translate(16 26) scale(.5)"><circle cx="32" cy="30" r="24" fill="#fff" fill-opacity=".92"/><path d="' + sym + '" fill="' + c + '" stroke="' + c + '" stroke-width="3" stroke-linejoin="round"/></g>'
+      + '<path d="M17 36 c-3 6-3 14 1 20" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' + fxDots(8) + '</div>';
+  }
+  // Items: small drawn icons (viewBox 64x64)
+  const ITEM_ART = {
+    whetstone: '<rect x="10" y="24" width="44" height="16" rx="5" fill="#8d96a8" stroke="#2c3140" stroke-width="3" transform="rotate(-20 32 32)"/><path d="M14 30 l36-13" stroke="#c9d1df" stroke-width="3"/><path d="M48 10 l2 6 6 2 -6 2 -2 6 -2-6 -6-2 6-2z" fill="#fff"/>',
+    boots: '<path d="M18 10 h16 v26 c8 1 16 5 18 12 v6 H14 v-10z" fill="#9a6034" stroke="#3a2412" stroke-width="3" stroke-linejoin="round"/><path d="M14 48 h38" stroke="#3a2412" stroke-width="3"/><path d="M8 26 h6 M6 34 h8" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>',
+    bandage: '<circle cx="28" cy="34" r="16" fill="#f2e6cc" stroke="#6a5a3a" stroke-width="3"/><circle cx="28" cy="34" r="6" fill="#d8c7a2" stroke="#6a5a3a" stroke-width="2"/><path d="M40 26 l16 -8 v14 l-12 6z" fill="#f2e6cc" stroke="#6a5a3a" stroke-width="3" stroke-linejoin="round"/><path d="M24 14 h8 v-6 M28 10 v8" stroke="#ff5a6a" stroke-width="3"/>',
+    lens: '<circle cx="26" cy="26" r="15" fill="#9fdcff" fill-opacity=".45" stroke="#c9a24a" stroke-width="4"/><path d="M37 37 l15 15" stroke="#6a4a2a" stroke-width="7" stroke-linecap="round"/><path d="M18 20 l6 6 -3 5 7 4" stroke="#fff" stroke-width="2" fill="none"/>',
+    coinpurse: '<path d="M16 26 c-6 10-4 26 16 26 s22-16 16-26z" fill="#b5673a" stroke="#4a2410" stroke-width="3"/><path d="M20 26 q12-12 24 0" fill="none" stroke="#4a2410" stroke-width="3"/><circle cx="44" cy="16" r="8" fill="#ffd23f" stroke="#a07000" stroke-width="3"/><circle cx="32" cy="38" r="5" fill="#ffd23f" stroke="#a07000" stroke-width="2"/>',
+    magnet: '<path d="M14 12 h12 v22 a6 6 0 0 0 12 0 v-22 h12 v22 a18 18 0 0 1 -36 0z" fill="#e0453a" stroke="#4a1010" stroke-width="3" stroke-linejoin="round"/><rect x="14" y="10" width="12" height="9" fill="#d9dee8" stroke="#4a1010" stroke-width="3"/><rect x="38" y="10" width="12" height="9" fill="#d9dee8" stroke="#4a1010" stroke-width="3"/><path d="M8 50 q4-4 8 0 M48 52 q4-4 8 0" stroke="#7fd0ff" stroke-width="3" fill="none"/>',
+    gloves: '<path d="M18 54 v-20 c0-4 2-6 4-6 v-12 a3 3 0 0 1 6 0 v10 v-14 a3 3 0 0 1 6 0 v14 v-12 a3 3 0 0 1 6 0 v14 v-8 a3 3 0 0 1 6 0 v18 c0 8-4 16-12 16z" fill="#e9c27a" stroke="#5a3a10" stroke-width="3" stroke-linejoin="round"/><path d="M8 24 h6 M6 32 h8" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>',
+    plating: '<path d="M32 8 l20 8 v14 c0 14-9 22-20 26 c-11-4-20-12-20-26 v-14z" fill="#9aa6b8" stroke="#2c3340" stroke-width="3"/><path d="M32 14 v38 M18 24 h28" stroke="#5c6678" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="#2c3340"/><circle cx="44" cy="20" r="2" fill="#2c3340"/><circle cx="32" cy="46" r="2" fill="#2c3340"/>',
+    tonic: '<path d="M26 8 h12 v10 c8 3 12 9 12 18 c0 11-8 20-18 20 s-18-9-18-20 c0-9 4-15 12-18z" fill="#3fd48a" fill-opacity=".8" stroke="#1a4a30" stroke-width="3"/><path d="M32 46 c-8-6-8-14 0-20 c8 6 8 14 0 20z M32 46 v-18" fill="#b8ffcf" stroke="#1a4a30" stroke-width="2"/>',
+    spikes: '<circle cx="32" cy="34" r="14" fill="#5a8a3a" stroke="#1e3a10" stroke-width="3"/><path d="M32 6 l4 14 h-8z M32 62 l4-14 h-8z M4 34 l14 4 v-8z M60 34 l-14 4 v-8z M12 14 l12 10 -6 6z M52 54 l-12-10 6-6z M52 14 l-10 12 -6-6z M12 54 l10-12 6 6z" fill="#cfe0a0" stroke="#1e3a10" stroke-width="2" stroke-linejoin="round"/>',
+    scope: '<circle cx="32" cy="32" r="20" fill="#1c2a3a" stroke="#c9a24a" stroke-width="4"/><circle cx="32" cy="32" r="12" fill="none" stroke="#ff5a5a" stroke-width="2"/><path d="M32 10 v14 M32 40 v14 M10 32 h14 M40 32 h14" stroke="#ff5a5a" stroke-width="2.5"/><circle cx="32" cy="32" r="2.5" fill="#ff5a5a"/>',
+    tome: '<path d="M12 12 h20 c3 0 4 2 4 4 v38 c0-2-1-4-4-4 h-20z" fill="#4a6ad8" stroke="#16224a" stroke-width="3"/><path d="M52 12 h-20 c-3 0-4 2-4 4 v38 c0-2 1-4 4-4 h20z" fill="#5a7ae8" stroke="#16224a" stroke-width="3"/><path d="M16 22 h12 M16 30 h12 M36 22 h12 M36 30 h12" stroke="#d9e4ff" stroke-width="2"/><path d="M46 40 l2 4 4 1 -3 3 1 4 -4-2 -4 2 1-4 -3-3 4-1z" fill="#ffd23f"/>',
+    charm: '<circle cx="24" cy="24" r="10" fill="#4cc94a" stroke="#14501a" stroke-width="3"/><circle cx="40" cy="24" r="10" fill="#4cc94a" stroke="#14501a" stroke-width="3"/><circle cx="24" cy="40" r="10" fill="#4cc94a" stroke="#14501a" stroke-width="3"/><circle cx="40" cy="40" r="10" fill="#4cc94a" stroke="#14501a" stroke-width="3"/><circle cx="32" cy="32" r="4" fill="#ffd23f"/><path d="M38 46 q6 8 14 12" stroke="#14501a" stroke-width="3" fill="none"/>',
+    whistle: '<path d="M10 30 h28 a12 12 0 1 1 -2 14 h-14 c-6 0-12-4-12-10z" fill="#e2c84a" stroke="#5a4a10" stroke-width="3" stroke-linejoin="round"/><circle cx="46" cy="38" r="5" fill="#5a4a10"/><path d="M44 18 q4-6 10-6 M50 24 q4-4 8-4" stroke="#7fd0ff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    heart: '<path d="M32 54 C14 42 8 34 8 24 a12 12 0 0 1 24-4 a12 12 0 0 1 24 4 c0 10-6 18-24 30z" fill="#ff4a6a" stroke="#5a0a1a" stroke-width="3"/><path d="M22 24 l20 14 M24 32 l4-4 M30 36 l4-4 M36 40 l4-4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+    collar: '<ellipse cx="32" cy="26" rx="22" ry="12" fill="none" stroke="#c0392b" stroke-width="7"/><circle cx="24" cy="31" r="2" fill="#ffd23f"/><circle cx="40" cy="31" r="2" fill="#ffd23f"/><path d="M32 38 v4" stroke="#8a8a8a" stroke-width="3"/><circle cx="32" cy="48" r="7" fill="#ffd23f" stroke="#a07000" stroke-width="3"/>',
+    crown: '<path d="M8 46 l4-26 12 12 8-18 8 18 12-12 4 26z" fill="#ffd23f" stroke="#7a5200" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="46" width="48" height="8" fill="#e0a800" stroke="#7a5200" stroke-width="3"/><path d="M30 20 l4 10 -3 8 4 8" stroke="#7a5200" stroke-width="2" fill="none"/><circle cx="32" cy="50" r="2.5" fill="#4fa3ff"/>',
+  };
+  const itemIcon = id => ITEM_ART[id] ? '<svg class="isvg" viewBox="0 0 64 64">' + ITEM_ART[id] + '</svg>' : '';
+  const MOVE_KIND = { A: 'Physical move', SA: 'Special move', 'A+SA': 'Physical + Special', 'A+S': 'Physical move', SD: 'Support move', S: 'Speed move' };
   // ---------- Level-up cards (PokeBonk style) ----------
   // Cards: new moves, move upgrades and Tonics (stat boosts). Each card rolls a rarity (Luck raises the odds); higher rarity
   // = bigger boost. Refresh rerolls the cards, Skip passes, Banish removes a card from this run's pool for good.
@@ -2150,26 +2206,71 @@
     while (out.length < 3 && bag.length) { const u = bag.splice(Math.floor(Math.random() * bag.length), 1)[0]; if (used.has(u.id)) continue; used.add(u.id); out.push({ u, r: u.move && !S.lv[u.id] ? 0 : rollRarity() }); }
     return out;
   }
+  // ---- PokeBonk-style card pieces ----
+  const HEAD_COL = [['#c3c6dc', '#d6d8e8'], ['#72cc86', '#8fdaa0'], ['#5aa2ee', '#7db7f4'], ['#a079ee', '#b896f4'], ['#f0a83a', '#ffc65c']];
+  const pill = (t, cls) => '<span class="ppill ' + (cls || '') + '">' + t + '</span>';
+  const bullets = l => '<ul class="pbul">' + l.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+  const arrowStat = (label, a, b, unit) => '<div class="pstat">' + label + ' <span>' + a + (unit || '') + '</span> <b>&rarr; ' + b + (unit || '') + '</b></div>';
+  const STAT_LONG = { hp: 'Max HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', luck: 'Luck' };
+  function tonicAffects(st) {
+    if (st === 'atk' || st === 'spa') { const l = MOVE_KEYS.map(k => SKILLS[k]).filter(sk => sk && S.lv[sk.id] > 0 && (MOVE_STAT[sk.stat] || ['atk']).includes(st)).map(sk => sk.name); return l.length ? l.join(' · ') : (st === 'atk' ? 'Physical moves' : 'Special moves'); }
+    return { hp: 'Max HP', def: 'Parryable (yellow) hits', spd: 'Dodge-only (red) hits and boss slams', spe: 'Move speed · all cooldowns', luck: 'Card and item rarity' }[st];
+  }
+  function cardHTML(u, r) {
+    const isNew = !u.tonic && !S.lv[u.id], tcol = TYPE_COLORS[charType(fighter)] || '#ff8a3d';
+    const hc = isNew ? [tcol, 'color-mix(in srgb,' + tcol + ' 72%,#fff)'] : HEAD_COL[r];
+    const sk = !u.tonic && MOVE_KEYS.map(k => SKILLS[k]).find(x => x && x.id === u.id.replace(/^fuse_/, ''));
+    const lv = S.lv[u.id] || 0, mx = u.max || 5;
+    let left = isNew ? 'Move' : RARITY[r][0], right = u.tonic ? (lv ? 'UPGRADE' : 'NEW') : isNew ? 'NEW' : 'UPGRADE';
+    let title = u.name, body = '';
+    if (u.tonic) {
+      const p = tonicPts(u, r), cur = u.st === 'luck' ? (S.luck || 0) : u.st === 'hp' ? player.maxHp : stat(u.st), nxt = cur + (u.st === 'hp' ? p * 2 : p);
+      const bl = ['+' + p + ' ' + STAT_LONG[u.st] + (u.st === 'hp' ? ' (+' + p * 2 + ' max HP)' : '')];
+      if (r >= 3) bl.push('+' + Math.round(p / 2) + ' to a random other stat');
+      body = '<div class="psub">' + (lv ? 'Tonic · ' + lv + ' / ' + u.max + ' taken' : 'New tonic') + '</div>' + bullets(bl)
+        + '<div class="paff">Affects: ' + tonicAffects(u.st) + '</div>' + arrowStat(STAT_LONG[u.st], cur, nxt);
+    } else if (sk) {
+      title = u.id.startsWith('fuse_') && S.fused[sk.id] ? S.fused[sk.id].name : sk.name;
+      const kind = sk.ult ? 'Ultimate' : sk.basic ? 'Basic move' : (MOVE_KIND[sk.stat] || 'Move').replace(' move', '');
+      if (isNew) {
+        body = '<div class="psub">New move</div><div class="ptype">' + pill(charType(fighter), 'type" style="background:' + tcol) + '<span>' + kind + (sk.key ? ' · ' + sk.key : '') + '</span></div>'
+          + '<p class="pdesc">' + sk.desc.replace(/ \[[A-Z0-9]+\]$/, '') + '</p>'
+          + (sk.ult ? '<div class="pstat">Charges as you deal damage</div>' : sk.cd ? '<div class="pstat">Cooldown <b>' + (sk.cd(1) / speMul()).toFixed(1) + ' s</b></div>' : '');
+      } else {
+        const to = Math.min(mx, lv + (r === 4 ? 2 : 1)), bl = [];
+        bl.push(MOVE_BONUS[r] ? '+' + Math.round(MOVE_BONUS[r] * 100) + '% damage' : 'More damage');
+        if (sk.aoe) bl.push('Bigger area'); if (r === 4) bl.push('+2 levels at once');
+        const c0 = sk.cd && !sk.ult && !sk.basic ? sk.cd(lv) / speMul() : 0, c1 = c0 ? sk.cd(to) / speMul() : 0;
+        if (c0 && c1 < c0) bl.push('Shorter cooldown');
+        body = '<div class="psub">Level ' + lv + ' &rarr; ' + to + ' (max ' + mx + ')</div>' + bullets(bl) + (c0 && c1 < c0 ? arrowStat('Cooldown', c0.toFixed(1), c1.toFixed(1), ' s') : '');
+      }
+    }
+    const art = u.tonic ? tonicArt(u.st) : moveArt(u.id);
+    return { cls: 'pcard' + (r === 4 && !isNew ? ' leg' : '') + (r === 3 && !isNew ? ' epi' : ''), hc, html: '<div class="phead">' + pill(left, 'l') + pill(right, 'r') + art + '</div><div class="pbody"><h3>' + title + '</h3>' + body + '</div>' };
+  }
+  const ICO = {
+    refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9M4 13a8 8 0 0 0 14.3 4.9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M5 2v5h5M19 22v-5h-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    skip: '<svg viewBox="0 0 24 24"><path d="M3 5l8 7-8 7zM12 5l8 7-8 7z" fill="#ffd23f" stroke="#a07000" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    banish: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/><circle cx="12" cy="12" r="8" fill="#e8434f"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    tip: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffd23f"/><path d="M7 15c3-1 7-4 9-8M9 17l2-3M14 15l1-3" stroke="#7a5200" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.5" fill="#b67bff"/></svg>' };
   function showLevelUp(title) {
-    $('lutitle').textContent = title || 'LEVEL UP';
+    $('lutitle').textContent = title === 'REWARD' ? 'Reward!' : title || 'Level ' + level + '!';
     paused = true; document.exitPointerLock();
     let hand = drawCards(), banishing = false;
+    S.luTips = (S.luTips || 0) + 1;
     const render = () => {
-      $('lustats').innerHTML = Object.keys(STAT_SHORT).map(k => '<span>' + STAT_SHORT[k] + ' <b>' + stat(k) + '</b></span>').join('') + '<span>Luck <b>' + (S.luck || 0) + '</b></span>';
       const box = $('cards'); box.innerHTML = ''; box.classList.toggle('banishing', banishing);
       hand.forEach(({ u, r }, i) => {
-        const isNew = !u.tonic && !S.lv[u.id], rar = RARITY[r];
-        const c = document.createElement('div'); c.className = 'card' + (u.fighter ? ' fighter' : '') + (u.tonic ? ' tonic' : '');
-        c.style.setProperty('--rc', isNew ? '#ffd23f' : rar[1]);
-        const icoId = u.id.replace(/^fuse_/, '');
-        const cico = u.tonic ? '<div class="ci ti" style="--sc:' + rar[1] + '">' + (STAT_SHORT[u.st] || 'LCK') + '</div>' : typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[icoId] ? '<img class="ci" src="' + SKILL_ICONS[icoId] + '">' : '';
-        c.innerHTML = '<small>' + (i + 1) + '</small><i class="rar">' + (isNew ? 'NEW MOVE' : rar[0]) + '</i>' + cico + '<h3>' + u.name + '</h3><p>' + cardText(u, r) + '</p><em>' + (u.tonic ? 'Tonic · ' + (S.lv[u.id] || 0) + ' / ' + u.max + ' taken' : 'Level ' + (S.lv[u.id] || 0) + ' / ' + (u.max || 5)) + '</em>';
-        c.onclick = () => banishing ? banish(i) : pick(i);
-        box.appendChild(c);
+        const c = cardHTML(u, r), el = document.createElement('div');
+        el.className = c.cls; el.style.setProperty('--h1', c.hc[0]); el.style.setProperty('--h2', c.hc[1]); el.style.setProperty('--rc', c.hc[0]); el.style.animationDelay = (i * 0.08) + 's';
+        el.innerHTML = c.html; el.onclick = () => banishing ? banish(i) : pick(i); box.appendChild(el);
       });
-      $('lu-rr').innerHTML = 'Refresh <b>' + (S.rr || 0) + '</b>'; $('lu-sk').innerHTML = 'Skip <b>' + (S.sk || 0) + '</b>'; $('lu-bn').innerHTML = (banishing ? 'Cancel banish' : 'Banish') + ' <b>' + (S.bn || 0) + '</b>';
+      $('lu-rr').innerHTML = ICO.refresh + 'Refresh (' + (S.rr || 0) + ')'; $('lu-sk').innerHTML = ICO.skip + 'Skip (' + (S.sk || 0) + ')'; $('lu-bn').innerHTML = ICO.banish + (banishing ? 'Cancel' : 'Banish (' + (S.bn || 0) + ')');
       $('lu-rr').disabled = !(S.rr > 0); $('lu-sk').disabled = !(S.sk > 0); $('lu-bn').disabled = !(S.bn > 0) && !banishing;
-      $('luhint').textContent = banishing ? 'Click the card to banish: it won\'t show up again this run' : 'Click a card or press 1, 2 or 3';
+      const tcol = TYPE_COLORS[charType(fighter)] || '#ff8a3d';
+      $('lumoves').innerHTML = MOVE_KEYS.map(k => SKILLS[k]).filter(sk => sk && !sk.basic && !sk.ult && S.lv[sk.id] > 0 && !S.absorbed[sk.id]).map(sk => '<span style="background:' + tcol + '">' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + ' Lv.' + S.lv[sk.id] + '</span>').join('');
+      const tip = banishing ? ['Banish', 'Pick the card to banish. It won\'t show up again this run.'] : S.luTips <= 2 ? ['Level up', 'Pick a card: new moves, move upgrades or Tonics. What you pick lasts the whole run.'] : null;
+      $('luhint').style.display = tip ? '' : 'none'; if (tip) $('luhint').innerHTML = ICO.tip + '<div><b>' + tip[0] + '</b><span>' + tip[1] + '</span></div>';
     };
     const close = () => { removeEventListener('keydown', onKey); $('levelup').style.display = 'none'; paused = false; clock.getDelta(); down.clear(); };
     function pick(i) { const c = hand[i]; if (!c) return; applyCard(c.u, c.r); if (c.r >= 2) popup(RARITY[c.r][0].toUpperCase() + '!', RARITY[c.r][1]); close(); }
@@ -2843,7 +2944,7 @@
   }
   function removeItemById(id) { if (held_[id]) { held_[id]--; if (!held_[id]) delete held_[id]; renderItems(); } }
   const abbr = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  function itemTile(it, n) { return '<i class="itm cut" title="' + it.name + ': ' + it.desc + '" style="border-color:' + RAR[it.r][1] + '"><b>' + abbr(it.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</i>'; }
+  function itemTile(it, n) { return '<i class="itm cut" title="' + it.name + ': ' + it.desc + '" style="border-color:' + RAR[it.r][1] + '">' + (itemIcon(it.id) || '<b>' + abbr(it.name) + '</b>') + (n > 1 ? '<em>' + n + '</em>' : '') + '</i>'; }
   function renderItems() {
     const ids = Object.keys(held_);
     let h = ids.slice(0, 5).map(id => itemTile(itemById(id), held_[id])).join('');
@@ -2852,40 +2953,52 @@
     $('items').innerHTML = h;
   }
   // Generic pick screen (chest = pick 1 of 3 free; shop = buy any you can afford)
+  const ITEM_FLAV = { whetstone: 'A rough stone for keeping an edge sharp.', boots: 'Broken in by a long road. Light on the feet.', bandage: 'Wraps up scrapes so you can keep going.',
+    lens: 'Cracked, but it still spots weak points.', coinpurse: 'Somehow always a little heavier than before.', magnet: 'Pulls shards in from further away.', gloves: 'Snug gloves for quick hands.',
+    plating: 'Hammered metal that takes the hits for you.', tonic: 'Brewed from field herbs. Soothes as you fight.', spikes: 'Anything that hits you gets hurt too.', scope: 'Lines up the cleanest, hardest hits.',
+    tome: 'Notes from someone who learned the hard way.', charm: 'A four-leaf clover pressed in glass.', whistle: 'Your companions answer it with fire in their eyes.', heart: 'Stitched back together. Beats once more.',
+    collar: 'Room for one more companion at your side.', crown: 'Cracked, but it still remembers how to rule.' };
+  const sellPrice = it => [10, 18, 30, 55, 100][it.r];
+  function itemCardHTML(it, extra) {
+    const hc = HEAD_COL[it.r];
+    return '<div class="pcard pitem' + (it.r === 4 ? ' leg' : it.r === 3 ? ' epi' : '') + '" style="--h1:' + hc[0] + ';--h2:' + hc[1] + ';--rc:' + hc[0] + '">'
+      + '<div class="phead">' + pill(RAR[it.r][0], 'l') + ((held_[it.id] || 0) ? pill('UPGRADE', 'r') : pill('NEW', 'r')) + '<div class="iart">' + itemIcon(it.id) + '</div></div>'
+      + '<div class="pbody"><h3>' + it.name + '</h3><div class="peff">' + it.desc + '.</div><p class="pdesc">' + (ITEM_FLAV[it.id] || '') + '</p><div class="psub">Have ' + (held_[it.id] || 0) + ' · stacks up to ' + it.max + '.</div>' + (extra || '') + '</div></div>';
+  }
   function itemScreen(title, offers, opts = {}) {
     paused = true; document.exitPointerLock();
-    $('itemtitle').textContent = title;
+    const close = () => { $('itemscreen').style.display = 'none'; paused = false; clock.getDelta(); down.clear(); };
+    $('itembanner').textContent = opts.shop ? 'Merchant' : 'You found an item!';
     const draw = () => {
-      $('itemcards').innerHTML = offers.map((o, i) => {
-        const it = o.it; if (!it) return '';
-        const price = o.price, sold = o.sold;
-        return '<div class="icard cut' + (sold ? ' sold' : '') + '" data-i="' + i + '" style="border-top-color:' + RAR[it.r][1] + '"><div class="ich"><span class="itm cut" style="border-color:' + RAR[it.r][1] + '"><b>' + abbr(it.name) + '</b></span><span class="tag sl" style="background:' + RAR[it.r][1] + ';color:#111">' + RAR[it.r][0] + '</span></div>'
-          + '<h3>' + it.name + '</h3><p>' + it.desc + '</p><small>Have ' + (held_[it.id] || 0) + ' of ' + it.max + '</small>'
-          + (price !== undefined ? '<div class="price">' + (sold ? 'Sold' : price + ' Gold') + '</div>' : '') + '</div>';
-      }).join('');
       $('itemluna').textContent = 'Gold ' + coins;
-      document.querySelectorAll('#itemcards .icard').forEach(c => c.onclick = () => {
+      if (!opts.shop) { // chest: one item, take it or sell it
+        const it = offers[0].it;
+        $('itemcards').innerHTML = itemCardHTML(it);
+        $('itembtns').innerHTML = '<button class="pbtn take">Take</button><button class="pbtn sell">Sell (+' + sellPrice(it) + ' Gold)</button>';
+        $('itembtns').querySelector('.take').onclick = () => { giveItem(it); close(); };
+        $('itembtns').querySelector('.sell').onclick = () => { coins += sellPrice(it); popup('+' + sellPrice(it) + ' Gold', '#ffd23f'); close(); };
+        return;
+      }
+      $('itemcards').innerHTML = offers.map((o, i) => o.it ? '<div class="shopc' + (o.sold ? ' sold' : '') + '" data-i="' + i + '">' + itemCardHTML(o.it) + '<button class="pbtn buy">' + (o.sold ? 'Sold' : o.price + ' Gold') + '</button></div>' : '').join('');
+      $('itembtns').innerHTML = '<button class="pbtn sell">Leave</button>';
+      $('itembtns').querySelector('.sell').onclick = close;
+      document.querySelectorAll('#itemcards .shopc').forEach(c => c.querySelector('.buy').onclick = () => {
         const o = offers[+c.dataset.i]; if (o.sold) return;
-        if (o.price !== undefined) {
-          if (coins < o.price) return popup('Not enough Gold', '#ff9b8a');
-          coins -= o.price; o.sold = true; giveItem(o.it); draw();
-        } else { giveItem(o.it); close(); }
+        if (coins < o.price) return popup('Not enough Gold', '#ff9b8a');
+        coins -= o.price; o.sold = true; giveItem(o.it); draw();
       });
     };
-    const close = () => { $('itemscreen').style.display = 'none'; paused = false; clock.getDelta(); down.clear(); };
-    $('itemskip').textContent = opts.shop ? 'Leave' : 'Skip';
-    $('itemskip').onclick = close;
     draw(); $('itemscreen').style.display = 'flex';
   }
+
   let chestsOpened = 0;
   const chestCost = () => Math.round((15 + chestsOpened * 12) * Math.max(0.5, 1 - S.luck / 200)); // Luck makes chests cheaper (down to half price)
   function openChest() {
     if (exped) bagLoot(8 + Math.floor(Math.random() * 8));
     if (Math.random() < 0.3) gainRiftShard();
-    const a = rollItem(), b = rollItem([a]), c = rollItem([a, b]);
-    const offers = [a, b, c].filter(Boolean).map(it => ({ it }));
-    if (!offers.length) return popup('Nothing left to find', '#ddd');
-    itemScreen('Chest: pick 1 item', offers);
+    const a = rollItem();
+    if (!a) return popup('Nothing left to find', '#ddd');
+    itemScreen('', [{ it: a }]);
   }
   function openShop(ev) {
     if (!ev.stock) { const st = []; for (let i = 0; i < 4; i++) { const it = rollItem(st.map(o => o.it)); if (it) st.push({ it, price: [20, 35, 60, 110, 200][it.r] + chestsOpened * 4 }); } ev.stock = st; }

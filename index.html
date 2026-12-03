@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
 <title>NeXverse – Free Browser Survivor Game</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>/* --vh = 1% of the height you can actually see (Safari's own "vh" ignores its toolbar, which cut off the bottom of screens) */
@@ -32,7 +33,7 @@
   #timer{font-size:28px;font-weight:bold}#lvl{font-size:13px;color:#b9a98c}
   #xpbg{position:fixed;left:0;right:0;top:0;height:6px;background:#000}#xp{height:100%;width:0;background:#5ad1ff}
   #levelup{z-index:25;position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-  #levelup h1{margin:0;color:#f5d76e;font-size:40px}
+  
   #cards{display:flex;gap:20px}
   .card{width:220px;padding:18px;background:#221d2b;border:2px solid #5a4a6a;cursor:pointer;position:relative}
   .card:hover{border-color:#f5d76e;background:#2e2638}
@@ -377,13 +378,6 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 #ultcut{position:fixed;inset:0;z-index:24;pointer-events:none;display:none;overflow:hidden}
 #ultcut.on{display:block}
 #ultcut.on:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.7));animation:ucdim 1.4s ease forwards}
-.ucband{position:absolute;left:-10%;right:-10%;top:calc(34 * var(--vh, 1vh));height:calc(30 * var(--vh, 1vh));transform:skewY(-6deg);background:linear-gradient(90deg,transparent,var(--uc) 18%,#fff 50%,var(--uc) 82%,transparent);box-shadow:0 0 40px var(--uc);display:flex;align-items:center;justify-content:center;gap:4vw;animation:ucband 1.4s cubic-bezier(.2,.9,.2,1) forwards}
-.ucband:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 6px,transparent 6px 26px);mix-blend-mode:overlay}
-.ucband img{height:130%;image-rendering:pixelated;transform:skewY(6deg);filter:drop-shadow(0 6px 0 rgba(0,0,0,.4));animation:ucimg 1.4s ease forwards}
-.ucband div{transform:skewY(6deg);color:#fff;font-family:'Trebuchet MS',sans-serif;text-shadow:0 4px 0 rgba(0,0,0,.45),0 0 18px var(--uc)}
-.ucband small{display:block;font-weight:900;letter-spacing:8px;font-size:clamp(14px,1.6vw,24px);opacity:.9}
-.ucband b{display:block;font-size:clamp(34px,5.5vw,84px);font-weight:900;line-height:1;-webkit-text-stroke:2px rgba(0,0,0,.35)}
-.ucband span{font-weight:bold;font-size:clamp(14px,1.4vw,20px);opacity:.9}
 .ucflash{position:absolute;inset:0;background:#fff;opacity:0;animation:ucflash 1.4s ease forwards}
 @keyframes ucband{0%{transform:skewY(-6deg) translateX(110%)}18%{transform:skewY(-6deg) translateX(0)}78%{transform:skewY(-6deg) translateX(-3%);opacity:1}100%{transform:skewY(-6deg) translateX(-120%);opacity:0}}
 @keyframes ucimg{0%{transform:skewY(6deg) scale(.8)}25%{transform:skewY(6deg) scale(1.08)}100%{transform:skewY(6deg) scale(1)}}
@@ -410,8 +404,117 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 .card .ti{width:64px;height:64px;margin:2px auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:bold 18px 'Trebuchet MS',sans-serif;color:#fff;background:radial-gradient(circle at 35% 30%,var(--sc),#1a1530 75%);border:2px solid var(--sc)}
 .card p .sub{display:block;margin-top:6px;color:#a9a2d6;font-size:12px}.card p b{color:#ffd23f;font-size:13px}
 #cards.banishing .card{border-style:dashed!important;filter:saturate(.6)}#cards.banishing .card:hover{border-color:#ff5e5e!important;background:#3a1620}
-#luacts{display:flex;gap:10px}#luacts button{border:0;border-radius:10px;padding:9px 18px;font:bold 15px 'Trebuchet MS',sans-serif;color:#fff;background:#2f2a5a;cursor:pointer}#luacts button b{color:#ffd23f;margin-left:4px}
-#luacts button:disabled{opacity:.4;cursor:default}#lu-bn{background:#5a2a3a!important}
+
+/* ---- level-up cards: rarity frames + art ---- */
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+#cards{display:flex;gap:22px;perspective:900px}
+.ncard{width:236px;min-height:372px;padding:0!important;border-radius:16px;border:3px solid var(--rc)!important;background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 22%,#17132b),#120f24 55%)!important;overflow:hidden;display:flex;flex-direction:column;
+  animation:cardin .45s cubic-bezier(.2,1.4,.4,1) both;transition:transform .15s,box-shadow .15s}
+.ncard:hover{transform:translateY(-8px) scale(1.03);box-shadow:0 10px 30px color-mix(in srgb,var(--rc) 70%,transparent)!important}
+@keyframes cardin{from{opacity:0;transform:rotateY(80deg) translateY(30px)}to{opacity:1;transform:none}}
+.ncard .ck{position:absolute;left:10px;top:8px;right:auto;z-index:4;font:bold 13px 'Trebuchet MS',sans-serif;color:#fff;background:rgba(0,0,0,.45);border-radius:6px;padding:1px 6px}
+.ncard .rar{position:relative;z-index:3;margin:0;padding:6px 0 5px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--rc) 55%,#000),transparent);color:#fff!important;text-shadow:0 0 6px var(--rc);font-size:12px!important;letter-spacing:3px!important}
+.cart{position:relative;height:150px;margin:0 10px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--fc) 45%,transparent),transparent 62%),radial-gradient(circle at 50% 50%,#2a2350,#0c0a1a 80%);border:1px solid color-mix(in srgb,var(--rc) 50%,transparent)}
+.crays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--fc) 30%,transparent) 0 8deg,transparent 8deg 22deg);animation:spin 14s linear infinite;opacity:.55}
+.ncard.r3 .crays,.ncard.r4 .crays{opacity:.9;animation-duration:7s}
+.cglow{position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--fc) 70%,transparent),transparent 70%);animation:pulse 1.6s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{transform:scale(1.25);opacity:.6}}
+.cspr{position:relative;z-index:2;image-rendering:pixelated;background-repeat:no-repeat;animation-name:cspr;animation-timing-function:steps(var(--n));animation-iteration-count:infinite;filter:drop-shadow(0 0 6px var(--fc))}
+@keyframes cspr{from{background-position:0 0}to{background-position:calc(var(--n) * var(--dw) * -1) 0}}
+.cico{position:relative;z-index:2;width:96px;height:96px}
+.cpt{position:absolute;z-index:3;width:5px;height:5px;border-radius:50%;background:var(--fc);box-shadow:0 0 6px var(--fc);left:calc(8% + var(--i) * 9%);bottom:-6px;animation:rise calc(1.4s + var(--i) * .17s) linear infinite;animation-delay:calc(var(--i) * -.31s);opacity:0}
+@keyframes rise{10%{opacity:1}90%{opacity:.8}to{transform:translateY(-160px);opacity:0}}
+.fx-stars .cpt,.fx-sparks .cpt{border-radius:0;width:7px;height:7px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.fx-swarm .cpt{left:50%;bottom:50%;animation:orbit calc(1.2s + var(--i) * .1s) linear infinite;animation-delay:calc(var(--i) * -.13s);opacity:1;width:6px;height:4px;border-radius:40%}
+@keyframes orbit{from{transform:rotate(0) translateX(70px) rotate(0)}to{transform:rotate(360deg) translateX(70px) rotate(-360deg)}}
+.fx-ring .cpt{display:none}.fx-ring::after,.fx-burst::after{content:'';position:absolute;z-index:1;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;border:3px solid var(--fc);animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(4.5);opacity:0}}
+.fx-burst .cpt{left:50%;bottom:50%;width:4px;height:16px;border-radius:2px;animation:burst 1.1s ease-out infinite;animation-delay:calc(var(--i) * -.11s);transform-origin:50% 100%}
+@keyframes burst{from{transform:rotate(calc(var(--i) * 36deg)) translateY(-10px) scaleY(.3);opacity:1}to{transform:rotate(calc(var(--i) * 36deg)) translateY(-80px) scaleY(1);opacity:0}}
+.fx-slash .cpt,.fx-wind .cpt{width:40px;height:3px;border-radius:2px;left:-40px;bottom:calc(10% + var(--i) * 8%);animation:streak calc(.7s + var(--i) * .07s) linear infinite;animation-delay:calc(var(--i) * -.19s)}
+.fx-slash .cpt{transform:rotate(-25deg)}
+@keyframes streak{10%{opacity:1}to{left:110%;opacity:0}}
+.fx-bubbles .cpt{width:7px;height:7px;background:transparent;border:2px solid var(--fc)}
+.tonicart .bottle{position:relative;z-index:2;height:124px;filter:drop-shadow(0 0 10px var(--fc));animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.cbody{padding:8px 14px 0;flex:1}.ncard h3{margin:2px 0 0!important;font-size:19px;color:#fff!important;text-shadow:0 0 8px color-mix(in srgb,var(--rc) 60%,transparent)}
+.ckind{display:block;font:bold 11px 'Trebuchet MS',sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--rc);margin:2px 0 6px}
+.ncard.isnew .ckind{color:#ffd23f}.ncard p{font-size:13px!important;min-height:0!important;margin:0;color:#e6e1ff}
+.cpips{display:flex;gap:3px;justify-content:center;padding:8px 0 12px}.cpips u{width:14px;height:6px;border-radius:3px;background:#2e2850;text-decoration:none}.cpips u.on{background:var(--rc)}.cpips u.nx{background:#fff;animation:pulse 1s infinite}
+/* shine sweep from Rare up; Epic and Legendary get a foil glow; Legendary gets a rotating gold border */
+.cshine{position:absolute;inset:0;z-index:5;pointer-events:none}
+.ncard.r2 .cshine,.ncard.r3 .cshine,.ncard.r4 .cshine{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 45%,transparent 55%);background-size:300% 100%;animation:sweep 2.8s ease-in-out infinite}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+.ncard.r3{box-shadow:0 0 22px color-mix(in srgb,var(--rc) 65%,transparent)}
+.ncard.r4{border-color:transparent!important;background:linear-gradient(180deg,#3a2a08,#120f24 55%) padding-box,conic-gradient(from var(--ang),#ffd23f,#ff8a3d,#fff2a8,#ffb347,#ffd23f) border-box!important;animation:cardin .45s cubic-bezier(.2,1.4,.4,1) both,goldspin 3s linear infinite;box-shadow:0 0 30px rgba(255,190,60,.7)}
+@keyframes goldspin{to{--ang:360deg}}
+.ncard.r4 .cart::before{content:'';position:absolute;inset:0;z-index:4;background:linear-gradient(120deg,rgba(255,80,80,.18),rgba(255,230,80,.18),rgba(80,255,160,.18),rgba(80,160,255,.18),rgba(180,90,255,.18));background-size:300% 300%;animation:holo 3s linear infinite;mix-blend-mode:screen}
+@keyframes holo{to{background-position:300% 300%}}
+.ncard.isnew{box-shadow:0 0 22px rgba(255,210,63,.55)}
+.isvg{width:100%;height:100%;display:block}.itm .isvg{width:88%;height:88%}.itm.big{width:58px!important;height:58px!important;background:radial-gradient(circle,color-mix(in srgb,var(--rc) 35%,transparent),var(--pn3) 70%)}
+
+/* ===== PokeBonk-style cards ===== */
+#levelup{background:rgba(12,10,30,.55)!important;gap:16px!important;font-family:'Nunito','Trebuchet MS',sans-serif}
+.pbanner,#lubanner{background:linear-gradient(100deg,#ff9a3c,#f2584d);transform:skewX(-8deg) rotate(-1.5deg);padding:6px 46px;border-radius:14px;box-shadow:0 5px 0 rgba(120,30,20,.45),0 8px 24px rgba(0,0,0,.35);animation:bannerin .35s cubic-bezier(.2,1.5,.4,1)}
+#lutitle,.pbanner{font:italic 900 clamp(30px,3.6vw,54px) 'Nunito','Trebuchet MS',sans-serif!important;color:#fff!important;text-shadow:0 3px 0 rgba(150,40,20,.55);margin:0!important;letter-spacing:.5px}
+#lutitle{display:block;transform:skewX(8deg)}
+@keyframes bannerin{from{transform:skewX(-8deg) scale(.4);opacity:0}}
+#cards{display:flex;gap:18px}
+.pcard{position:relative;width:min(300px,30vw);background:#262a3f;border-radius:26px;overflow:hidden;cursor:pointer;box-shadow:0 8px 0 rgba(0,0,0,.28),0 12px 30px rgba(0,0,0,.35);font-family:'Nunito','Trebuchet MS',sans-serif;color:#fff;
+  animation:pcin .4s cubic-bezier(.2,1.4,.4,1) both;transition:transform .12s}
+.pcard:hover{transform:translateY(-6px)}
+@keyframes pcin{from{opacity:0;transform:translateY(40px) scale(.9)}}
+.phead{position:relative;height:150px;background:repeating-linear-gradient(135deg,var(--h1) 0 26px,var(--h2) 26px 52px);background-size:148px 148px;animation:stripes 3s linear infinite;display:flex;align-items:center;justify-content:center;overflow:hidden}
+@keyframes stripes{to{background-position:148px 0}}
+.ppill{position:absolute;top:12px;z-index:6;background:#262a3f;color:#fff;font:800 15px 'Nunito','Trebuchet MS',sans-serif;padding:4px 12px;border-radius:999px}
+.ppill.l{left:12px}.ppill.r{right:12px}
+.ppill.type{position:static;display:inline-block;padding:4px 14px;font-size:15px}
+.phead .cart{height:100%;width:100%;margin:0;border:0;border-radius:0;background:none}
+.phead .crays{background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.22) 0 8deg,transparent 8deg 22deg);opacity:.7}
+.phead .cglow{background:radial-gradient(circle,rgba(255,255,255,.75),color-mix(in srgb,var(--fc) 45%,transparent) 45%,transparent 70%)}
+.phead .cspr{filter:drop-shadow(0 4px 0 rgba(0,0,0,.25)) drop-shadow(0 0 8px var(--fc))}
+.phead .tonicart .bottle{height:118px}
+.pbody{padding:14px 20px 18px}
+.pcard h3{margin:0;font:900 25px 'Nunito','Trebuchet MS',sans-serif;color:#fff;line-height:1.1}
+.psub{color:#a8acc8;font-weight:800;font-size:15px;margin:4px 0 8px}
+.ptype{display:flex;align-items:center;gap:10px;margin:0 0 8px;color:#a8acc8;font-weight:800;font-size:14px}
+.pdesc{color:#c9cce0;font-weight:700;font-size:15px;line-height:1.35;margin:0 0 8px}
+.pbul{list-style:none;margin:2px 0 8px;padding:0}.pbul li{position:relative;padding-left:24px;font-weight:900;font-size:17px;margin:4px 0}
+.pbul li:before{content:'';position:absolute;left:4px;top:8px;width:9px;height:9px;border-radius:50%;background:#56d873}
+.paff{background:#1c2033;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;color:#e8e9f5;margin:4px 0 8px}
+.pstat{color:#a8acc8;font-weight:800;font-size:15px}.pstat span{color:#c9cce0}.pstat b{color:#56d873}
+.peff{color:#e8e9f5;font-weight:800;font-size:18px;margin:2px 0 8px}
+/* rarity flair on top of PokeBonk's look: Epic shimmer, Legendary gold glow */
+.pcard.epi{box-shadow:0 8px 0 rgba(0,0,0,.28),0 0 26px rgba(160,121,238,.75)}
+.pcard.leg{box-shadow:0 8px 0 rgba(0,0,0,.28),0 0 34px rgba(255,190,60,.9);outline:3px solid #ffd23f;outline-offset:-3px}
+.pcard.epi .phead:after,.pcard.leg .phead:after{content:'';position:absolute;inset:0;z-index:5;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.45) 45%,transparent 55%);background-size:300% 100%;animation:sweep 2.4s ease-in-out infinite;pointer-events:none}
+#cards.banishing .pcard{outline:3px dashed #ff5a66;outline-offset:-3px;filter:saturate(.7)}#cards.banishing .pcard:hover{filter:none;transform:translateY(-6px) rotate(-1deg)}
+.pbtn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:10px 26px;font:900 21px 'Nunito','Trebuchet MS',sans-serif;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.pbtn svg{width:30px;height:30px}.pbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.3)}.pbtn:disabled{opacity:.45;cursor:default}
+.pbtn.blue{background:linear-gradient(180deg,#4e9bff,#2f78f0);box-shadow:0 5px 0 #1d4fae}.pbtn.dark{background:#262a3f;box-shadow:0 5px 0 #14172a}.pbtn.red{background:linear-gradient(180deg,#ff6670,#ec434f);box-shadow:0 5px 0 #a82630}
+.pbtn.take{background:linear-gradient(180deg,#6fe08a,#45c566);box-shadow:0 5px 0 #2a8a44;min-width:170px;justify-content:center}.pbtn.sell{background:#262a3f;box-shadow:0 5px 0 #14172a;min-width:170px;justify-content:center}
+.pbtn.buy{width:100%;justify-content:center;margin-top:8px;background:linear-gradient(180deg,#ffcf4a,#f0a83a);color:#3a2400;box-shadow:0 5px 0 #a8701a}
+#luacts{display:flex;gap:16px}
+#lumoves{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#lumoves span{font:900 17px 'Nunito','Trebuchet MS',sans-serif;color:#fff;padding:4px 16px;border-radius:999px;box-shadow:0 4px 0 rgba(0,0,0,.25);text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.lutip{display:flex;gap:12px;align-items:center;background:rgba(30,33,52,.94);border-radius:16px;padding:10px 18px;max-width:620px;font-family:'Nunito','Trebuchet MS',sans-serif}
+.lutip svg{width:44px;height:44px;flex:none}.lutip b{display:block;font-weight:900;font-size:17px;color:#fff}.lutip span{font-weight:700;font-size:15px;color:#d7d9ea}
+#itemscreen{flex-direction:column;gap:14px;background:rgba(12,10,30,.6)!important;font-family:'Nunito','Trebuchet MS',sans-serif}
+#itemscreen .pbanner{display:inline-block}
+#itemluna{color:#ffd23f;font:900 15px 'Nunito',sans-serif}
+#itemcards{display:flex;gap:16px;align-items:flex-start}
+#itemcards .pitem{width:min(380px,40vw);cursor:default}#itemcards .pitem:hover{transform:none}
+#itemcards .shopc .pitem{width:min(240px,22vw)}#itemcards .shopc .phead{height:120px}.shopc.sold{opacity:.45}
+.pitem .phead{height:190px}.iart{width:120px;height:120px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.25));animation:bob 2.4s ease-in-out infinite;position:relative;z-index:2}
+#itembtns{display:flex;gap:16px}
+/* ultimate cut-in like PokeBonk */
+.ucband{position:absolute;left:-10%;right:-10%;top:calc(36 * var(--vh, 1vh));height:calc(22 * var(--vh, 1vh));transform:skewY(-6deg);background:repeating-linear-gradient(135deg,var(--uc) 0 22px,color-mix(in srgb,var(--uc) 72%,#000) 22px 44px);box-shadow:0 0 0 6px rgba(20,18,40,.85),0 0 40px var(--uc);display:flex;align-items:center;justify-content:center;gap:3vw;animation:ucband 1.4s ease forwards}
+.ucport{transform:skewY(6deg);width:calc(30 * var(--vh, 1vh));height:calc(30 * var(--vh, 1vh));border-radius:50%;border:8px solid var(--uc);background:radial-gradient(circle,#fff,#cfe6ff);overflow:hidden;box-shadow:0 0 0 5px rgba(20,18,40,.9);animation:ucimg 1.4s ease forwards}
+.ucport img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.uctxt{transform:skewY(6deg);font-family:'Nunito','Trebuchet MS',sans-serif}
+.uctxt small{display:inline-block;background:#262a3f;color:#ffd23f;font:italic 900 clamp(14px,1.6vw,26px) 'Nunito',sans-serif;letter-spacing:6px;padding:4px 18px;border-radius:12px}
+.uctxt b{display:block;color:#fff;font:italic 900 clamp(38px,6vw,92px) 'Nunito','Trebuchet MS',sans-serif;line-height:1.05;text-shadow:0 5px 0 rgba(0,0,0,.35)}
+@keyframes ucband{0%{transform:skewY(-6deg) translateX(-110%)}18%,82%{transform:skewY(-6deg) translateX(0)}100%{transform:skewY(-6deg) translateX(110%)}}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -425,7 +528,7 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 </head>
 <body class="onmenu">
 
-<div id="levelup"><h1 id="lutitle">LEVEL UP</h1><div id="lustats"></div><div id="cards"></div><div id="luacts"><button id="lu-rr">Refresh</button><button id="lu-sk">Skip</button><button id="lu-bn">Banish</button></div><div id="luhint" style="color:#b9a98c">Click a card or press 1, 2 or 3</div></div>
+<div id="levelup"><div id="lubanner"><span id="lutitle">Level 2!</span></div><div id="cards"></div><div id="luacts"><button id="lu-rr" class="pbtn blue">Refresh</button><button id="lu-sk" class="pbtn dark">Skip</button><button id="lu-bn" class="pbtn red">Banish</button></div><div id="lumoves"></div><div id="luhint" class="lutip"></div></div>
 <div id="rotate"><i>&#8635;</i>Turn your device sideways to play NeXverse</div>
 <div id="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -554,7 +657,7 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
  <div class="scols"><div><div class="pch" style="background:#5c4518">Auto or manual</div><div id="set-auto" class="pcb"></div><small>Manual attacks use their key. The ultimate is manual by default.</small></div>
  <div><div class="pch" style="background:#3c2a4e">Keybinds</div><div id="set-keys" class="pcb"></div><small>Click a key, then press the new one.</small></div></div>
  <button id="set-close" class="sl pbt go">Done</button></div></div>
-<div id="itemscreen" class="ovl"><div class="sbox pn cut"><div class="pch" style="background:#5c4518"><span id="itemtitle"></span><small id="itemluna"></small></div><div id="itemcards"></div><button id="itemskip" class="sl pbt">Skip</button></div></div>
+<div id="itemscreen" class="ovl"><div id="itembanner" class="pbanner">You found an item!</div><small id="itemluna"></small><div id="itemcards"></div><div id="itembtns"></div></div>
 <div id="bag" class="ovl"><div class="sbox pn cut"><h2>Bag</h2><div id="baglist" class="pcb"></div><button id="bagclose" class="sl pbt go">Close</button></div></div>
 <div id="lab" class="ovl" style="z-index:30"><div class="sbox pn cut" style="width:min(1000px,94vw)"><h2>Lab <small id="labshards" style="float:right;font-size:16px"></small></h2>
  <div class="scols" style="grid-template-columns:1fr 1fr 1fr"><div><div class="pch" style="background:#3c2a4e">Permanent upgrades</div><div id="labups" class="pcb"></div></div><div><div class="pch" style="background:#24435e">Achievements</div><div id="labach" class="pcb"></div><div class="pch" style="background:#6a2a3a;margin-top:8px">Skins</div><div id="labskins" class="pcb"></div></div><div><div class="pch" style="background:#5c4518">Unlock items</div><div id="labitems" class="pcb"></div><small>Unlocked items start showing up in chests and at the merchant.</small><div class="pch" style="background:#2a4a5e;margin-top:8px">Archive</div><div id="labarch" class="pcb"></div></div></div>
@@ -577,6 +680,7 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 <script src="src/enemy_art.js"></script>
 <script src="src/guardian_art.js"></script>
 <script src="src/skill_icons.js"></script>
+<script src="src/card_art.js"></script>
 <script src="src/placeholder_sprites.js"></script>
 <script src="src/terrain_assets.js"></script>
 <script src="src/account.js"></script>
