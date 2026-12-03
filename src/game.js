@@ -255,7 +255,7 @@
   const speciesOf = (m, type) => { const l = (SPECIES[m.id] || SPECIES.desert).filter(x => x.type === type); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   let zoneGuardian = null, goldenT = 0, goldenDone = false;
   function pickZoneGuardian() { const g = (GUARDIANS[MAP.id] || GUARDIANS.desert)[Math.min(zone, 2)]; zoneGuardian = g[Math.floor(Math.random() * g.length)]; goldenT = 50 + Math.random() * 70; goldenDone = false; }
-  const S = { dmg: 1, atkSpd: 1, move: 1, pickup: 1, lv: {}, crit: 0.03, critDmg: 1.5, armor: 0, regen: 0, thorns: 0, lunaMul: 1, xpMul: 1, revive: 0, luck: 0, supSlots: 2, supPower: 1, moveSlots: 3 };
+  const S = { dmg: 1, atkSpd: 1, move: 1, pickup: 1, lv: {}, crit: 0.03, critDmg: 1.5, armor: 0, regen: 0, thorns: 0, lunaMul: 1, xpMul: 1, revive: 0, luck: 0, supSlots: 2, supPower: 1, moveSlots: 4 };
   function spawnEnemy(x, z, opts = {}) {
     const g = new THREE.Group();
     // Billboard sprite; tint() stands in for the old emissive glow (tells, flashes, stagger).
@@ -561,6 +561,9 @@
         if (tgtDir) player.facing.copy(tgtDir);
         player.parryT = 0; player.parryCd = T.parryCooldown; setAnim('parry');
       } else {
+        if (tapped('skill3')) { player.ultQueue = 0.8; if (player.ult < 100 && !aim) popup('Ult charging: ' + Math.floor(player.ult) + '%', '#ff9b40'); }
+        if (player.ultQueue > 0) player.ultQueue -= dt;
+        if (player.skillT <= 0 && player.attackT > 0 && useSkills(tgt, tgtDir)) player.attackT = 0; // a move or the ult cuts the basic attack short
         const busy = player.skillT > 0 || player.attackT > 0;
         // free movement at all times (slower during a dash skill)
         if (input.lengthSq() > 0 && player.anim !== 'parry' && !(player.skillT > 0 && player.skill.dash)) {
@@ -571,7 +574,7 @@
           player.skillT -= dt;
           const sk = player.skill;
           if (sk.dash) player.pos.addScaledVector(player.facing, sk.dash * dt / sk.time);
-          if (!player.skillHit && player.skillT < sk.time * 0.5) { player.skillHit = true; const n0 = kEnts.length; castMul = fuseMul(sk.id); sk.hit(); const f = S.fused[sk.id]; if (f) f.partner.hit(); castMul = 1; for (let q = n0; q < kEnts.length; q++) kEnts[q].mul = fuseMul(sk.id); }
+          if (!player.skillHit && player.skillT < sk.time * 0.5) { player.skillHit = true; castFlash(sk); const n0 = kEnts.length; castMul = fuseMul(sk.id); sk.hit(); const f = S.fused[sk.id]; if (f) f.partner.hit(); castMul = 1; for (let q = n0; q < kEnts.length; q++) kEnts[q].mul = fuseMul(sk.id); }
           if (player.skillT <= 0) setAnim('idle');
         } else if (player.attackT > 0) {
           player.attackT -= dt;
@@ -739,7 +742,7 @@
 
   // ---------- Survivor systems ----------
   const fmtTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  const xpNeeded = () => T.xpBase + (level - 1) * T.xpPerLevel;
+  const xpNeeded = () => Math.round(4 + (level - 1) * 2.6); // ~35% faster than before
   const shards = [];
   const shardGeo = new THREE.OctahedronGeometry(0.22), shardMat = new THREE.MeshBasicMaterial({ color: 0x5ad1ff });
   function dropXp(pos) {
@@ -1127,6 +1130,26 @@
     const A = window.NX_ACCOUNT; if (!A || !A.user()) return;
     const r = await A.submitScore(board, value, fighter);
     if (r && r.improved && r.rank) toast('New best! #' + r.rank + ' on the ' + LB[board][0] + ' leaderboard');
+  }
+
+  // ---------- Move flair + ultimate cut-in ----------
+  let slowT = 0;
+  function castFlash(sk) {
+    const hexs = (CHAR_META[fighter] || {}).color || '#ffffff', col = parseInt(hexs.slice(1), 16);
+    const p = { x: player.pos.x, y: player.pos.y, z: player.pos.z };
+    try { aoeRing(p, sk.ult ? 6 : 2.6, col); } catch (e) {}
+    spawnFx('burst', p.x, p.z, sk.ult ? 6 : 2.6, Math.random() < 0.5, 1.1);
+    shake(sk.ult ? 0.35 : 0.1, sk.ult ? 0.5 : 0.14);
+    if (!sk.basic) { const nm = S.fused && S.fused[sk.id] ? S.fused[sk.id].name : sk.name; floatNum(player.pos, nm, hexs); }
+  }
+  // Full-screen ult banner: dark flash, the character's portrait sweeping across, the ult name in big letters, brief slow motion.
+  function ultCutIn(sk) {
+    const m = CHAR_META[fighter] || {}, el = $('ultcut');
+    el.style.setProperty('--uc', m.color || '#a35cff');
+    el.innerHTML = '<div class="ucband"><img src="' + charPortrait(fighter) + '"><div><small>ULTIMATE</small><b>' + sk.name + '</b><span>' + fighter + '</span></div></div><div class="ucflash"></div>';
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    slowT = 0.75; shake(0.4, 0.6);
+    clearTimeout(ultCutIn.t); ultCutIn.t = setTimeout(() => el.classList.remove('on'), 1400);
   }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
@@ -1547,10 +1570,10 @@
       const sk = SKILLS[k]; if (!sk || sk.basic || S.absorbed[sk.id]) continue; const lv = S.lv[sk.id] || 0;
       if (!lv || (sk.ult ? player.ult < 100 : skillCd[k] > 0)) continue;
       const reach = sk.radius ? sk.radius() * (sk.ult ? 1 : 0.9) : (sk.dash ? sk.dash + 2 : 4.5);
-      const want = tapped(k) || (SETTINGS.auto[k] && tgt && tgt.d <= reach);
+      const want = tapped(k) || (sk.ult && player.ultQueue > 0) || (SETTINGS.auto[k] && tgt && tgt.d <= reach);
       if (!want) continue;
       if (tgtDir) player.facing.copy(tgtDir); // skills auto-face the target
-      player.skill = sk; player.skillT = sk.time; player.skillHit = false; if (sk.ult) { player.ult = 0; popup('ULTIMATE!', '#ff9b40'); } else skillCd[k] = sk.cd(lv);
+      player.skill = sk; player.skillT = sk.time; player.skillHit = false; if (sk.ult) { player.ult = 0; player.ultQueue = 0; ultCutIn(sk); } else skillCd[k] = sk.cd(lv);
       setAnim(tex[k] ? k : (k === 'skill4' ? 'parry' : 'skill2')); if (sk.start) sk.start(); return true; // moves 3-4 reuse existing animations until their own art arrives
     }
     return false;
@@ -1695,6 +1718,8 @@
     const pool = [];
     const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0 && !S.absorbed[u.id]).length;
     const cands = UPGRADES.filter(u => (S.lv[u.id] || 0) < (u.max || 5) && !(u.move && !S.lv[u.id] && learned >= S.moveSlots)) /* new moves only while a move slot is free */ .flatMap(u => u.fighter ? [u, u] : [u]); // Character skills show up twice as often
+    const newMoves = cands.filter(u => u.move && !S.lv[u.id]);
+    if (newMoves.length && learned < S.moveSlots) pool.push(newMoves[Math.floor(Math.random() * newMoves.length)]); // while a slot is free, one card is always a new move
     while (pool.length < 3 && cands.length) { const u = cands.splice(Math.floor(Math.random() * cands.length), 1)[0]; if (!pool.includes(u)) pool.push(u); }
     const box = $('cards'); box.innerHTML = '';
     pool.forEach((u, i) => {
@@ -2554,7 +2579,7 @@
     { id: 'wisdom', name: 'Wisdom', desc: '+8% XP per level', max: 5, cost: l => 150 + l * 170, fx: l => S.xpMul += 0.08 * l },
     { id: 'recovery', name: 'Recovery', desc: '+0.3 HP regen per level', max: 3, cost: l => 200 + l * 200, fx: l => S.regen += 0.3 * l },
     { id: 'support', name: 'Support team', desc: '+1 support Alpha slot', max: 1, cost: () => 1500, fx: l => S.supSlots += l },
-    { id: 'slot4', name: 'Fourth move slot', desc: 'Carry 4 moves instead of 3', max: 1, cost: () => 1200, fx: l => S.moveSlots += l },
+    { id: 'slot4', name: 'Extra move slot', desc: 'Carry one more move (all 4 moves plus your basic)', max: 1, cost: () => 1200, fx: l => S.moveSlots += l },
   ];
   function applyLab() { for (const u of LAB) { const l = meta.lab[u.id] || 0; if (l) u.fx(l); } }
   function endRunRewards(won) {
@@ -2672,7 +2697,7 @@
   refreshQuest();
 
   function loop() {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rdt = Math.min(clock.getDelta(), 0.05); if (slowT > 0) slowT -= rdt; const dt = rdt * (slowT > 0 ? 0.3 : 1);
     if (freezeT > 0) freezeT -= dt;
     else if (!paused) { if (!player.dead) runSystems(dt); update(dt); }
     else if (!inGame) { // main menu: slowly circle the world behind the menu

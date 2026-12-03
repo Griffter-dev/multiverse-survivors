@@ -372,6 +372,23 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 #skill3hud .mi{position:absolute;inset:8%;width:84%;height:84%;opacity:.9;pointer-events:none}#skill3hud{position:relative}#skill3hud div{position:relative}#skill3hud div>*:not(.mi){position:relative;z-index:1;text-shadow:0 1px 2px #000}
 .card .ci{width:64px;height:64px;display:block;margin:2px auto 6px}
 .csi{float:right;width:46px;height:46px;margin:-2px -2px 4px 8px}
+
+/* ultimate cut-in */
+#ultcut{position:fixed;inset:0;z-index:24;pointer-events:none;display:none;overflow:hidden}
+#ultcut.on{display:block}
+#ultcut.on:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.7));animation:ucdim 1.4s ease forwards}
+.ucband{position:absolute;left:-10%;right:-10%;top:calc(34 * var(--vh, 1vh));height:calc(30 * var(--vh, 1vh));transform:skewY(-6deg);background:linear-gradient(90deg,transparent,var(--uc) 18%,#fff 50%,var(--uc) 82%,transparent);box-shadow:0 0 40px var(--uc);display:flex;align-items:center;justify-content:center;gap:4vw;animation:ucband 1.4s cubic-bezier(.2,.9,.2,1) forwards}
+.ucband:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 6px,transparent 6px 26px);mix-blend-mode:overlay}
+.ucband img{height:130%;image-rendering:pixelated;transform:skewY(6deg);filter:drop-shadow(0 6px 0 rgba(0,0,0,.4));animation:ucimg 1.4s ease forwards}
+.ucband div{transform:skewY(6deg);color:#fff;font-family:'Trebuchet MS',sans-serif;text-shadow:0 4px 0 rgba(0,0,0,.45),0 0 18px var(--uc)}
+.ucband small{display:block;font-weight:900;letter-spacing:8px;font-size:clamp(14px,1.6vw,24px);opacity:.9}
+.ucband b{display:block;font-size:clamp(34px,5.5vw,84px);font-weight:900;line-height:1;-webkit-text-stroke:2px rgba(0,0,0,.35)}
+.ucband span{font-weight:bold;font-size:clamp(14px,1.4vw,20px);opacity:.9}
+.ucflash{position:absolute;inset:0;background:#fff;opacity:0;animation:ucflash 1.4s ease forwards}
+@keyframes ucband{0%{transform:skewY(-6deg) translateX(110%)}18%{transform:skewY(-6deg) translateX(0)}78%{transform:skewY(-6deg) translateX(-3%);opacity:1}100%{transform:skewY(-6deg) translateX(-120%);opacity:0}}
+@keyframes ucimg{0%{transform:skewY(6deg) scale(.8)}25%{transform:skewY(6deg) scale(1.08)}100%{transform:skewY(6deg) scale(1)}}
+@keyframes ucflash{0%,15%{opacity:0}20%{opacity:.85}45%{opacity:0}100%{opacity:0}}
+@keyframes ucdim{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -436,6 +453,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
  </div>
  <div id="htoast"></div>
 </div>
+<div id="ultcut"></div>
 <div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button><button data-b="clans">Clans</button><button data-b="myclan">My clan</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
 <div id="forge" class="ovl"><div id="forgebox"></div></div>
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
