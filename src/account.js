@@ -81,7 +81,13 @@
   }
   function open() { if (!el) build(); draw(); el.style.display = 'flex'; const i = document.getElementById('acu'); if (i) setTimeout(() => i.focus(), 50); }
   function close() { if (el) el.style.display = 'none'; }
-  window.NX_ACCOUNT = { open, push };
+  // Leaderboards: guests can view; logged-in players post their best.
+  async function submitScore(board, value, character) {
+    if (!ls.get(T)) return null;
+    try { return await call('/api/leaderboard', 'POST', { board, value, character }); } catch (e) { return null; }
+  }
+  async function board(b) { const r = await call('/api/leaderboard?board=' + b, 'GET'); return r.entries || []; }
+  window.NX_ACCOUNT = { open, push, submitScore, board, user: () => ls.get(U) };
   addEventListener('DOMContentLoaded', () => {
     if (!el) build(); draw();
     const bar = document.querySelector('#htop .hbar'); if (bar) { bar.style.cursor = 'pointer'; bar.title = 'Account'; bar.addEventListener('click', open); }

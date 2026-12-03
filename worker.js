@@ -4,6 +4,8 @@
 //   POST /api/logout    (Bearer token)
 //   GET  /api/save      (Bearer token)        -> {save, savedAt}
 //   PUT  /api/save      (Bearer token) {save} -> {savedAt}
+//   GET  /api/leaderboard?board=tower|exped|clear_desert|clear_ocean|clear_city
+//   POST /api/leaderboard (Bearer token) {board, value, character}
 // Storage: the SAVES key-value namespace. Passwords are never stored, only a salted PBKDF2 hash.
 const SESSION_DAYS = 30;
 const MAX_SAVE = 512 * 1024;
@@ -33,6 +35,38 @@ function checkCreds(b) {
   if (b.password.length < 6 || b.password.length > 100) return 'Passwords need at least 6 characters.';
   return null;
 }
+
+// ---- Leaderboards: top 50 per board, one entry per player (their best) ----
+const BOARDS = {
+  tower: { better: 'high', max: 500 },          // highest Tower floor cleared
+  exped: { better: 'high', max: 100000 },       // biggest Expedition bag extracted
+  clear_desert: { better: 'low', min: 60 },     // fastest map clear, seconds
+  clear_ocean: { better: 'low', min: 60 },
+  clear_city: { better: 'low', min: 60 },
+};
+async function getBoard(env, b) { return JSON.parse(await env.SAVES.get('lb:' + b) || '[]'); }
+async function leaderboardApi(req, env, url, name) {
+  if (req.method === 'GET') {
+    const b = url.searchParams.get('board'); if (!BOARDS[b]) return fail('Unknown board.');
+    return json({ board: b, entries: await getBoard(env, b) });
+  }
+  if (!name) return fail('Log in to post scores.', 401);
+  const body = await readBody(req); const B = body && BOARDS[body.board];
+  if (!B || typeof body.value !== 'number' || !isFinite(body.value)) return fail('Bad score.');
+  const v = Math.round(body.value * 10) / 10;
+  if ((B.max && (v < 0 || v > B.max)) || (B.min && v < B.min)) return fail('Score out of range.');
+  const u = JSON.parse(await env.SAVES.get('user:' + name) || 'null'); if (!u) return fail('Unknown player.', 401);
+  const list = await getBoard(env, body.board);
+  const better = (a, c) => B.better === 'high' ? a > c : a < c;
+  const i = list.findIndex(e => e.k === name);
+  if (i >= 0 && !better(v, list[i].v)) return json({ ok: true, improved: false });
+  if (i >= 0) list.splice(i, 1);
+  list.push({ k: name, u: u.display, v, c: String(body.character || '').slice(0, 24), t: Date.now() });
+  list.sort((a, c) => B.better === 'high' ? c.v - a.v : a.v - c.v);
+  await env.SAVES.put('lb:' + body.board, JSON.stringify(list.slice(0, 50)));
+  const rank = list.findIndex(e => e.k === name) + 1;
+  return json({ ok: true, improved: true, rank: rank <= 50 ? rank : null });
+}
 async function api(req, env, path) {
   if (!env.SAVES) return fail('Accounts are not set up on the server yet.', 503);
   if (path === '/api/register' && req.method === 'POST') {
@@ -55,6 +89,7 @@ async function api(req, env, path) {
     }
     return json({ token: await newSession(env, name), username: u.display });
   }
+  if (path === '/api/leaderboard') return leaderboardApi(req, env, new URL(req.url), await userFromToken(env, req));
   const name = await userFromToken(env, req);
   if (!name) return fail('Please log in again.', 401);
   if (path === '/api/logout' && req.method === 'POST') {

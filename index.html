@@ -317,6 +317,13 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 .wd b{font-size:15px}.wd small{color:var(--rc);font-weight:bold}.wd button{margin-top:4px;border:0;border-radius:10px;padding:7px 14px;font:bold 13px 'Trebuchet MS',sans-serif;color:#fff;background:#7b2ff2;cursor:pointer}.wd button:disabled{background:#3a3470;cursor:default}.wd em{font-size:11px;color:#cfc8ff;text-align:center}
 #bagchip{margin:0 6px 6px 4px;display:inline-block;background:rgba(70,40,10,.9);border:1.5px solid #ffb84d;border-radius:10px;padding:4px 10px;color:#ffe2b8;font:bold 13px var(--hud-font)}#bagchip span{background:#ff4040;color:#fff;border-radius:5px;padding:0 6px;margin-left:4px}
 #ms-modes{flex-wrap:wrap}#ms-modes button{flex:1 1 40%}
+
+#lbm{z-index:30}#lbbox{width:min(560px,94vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#221d48,#16132e);border:2px solid #4a42a0;border-radius:18px;padding:18px 20px;font-family:'Trebuchet MS',sans-serif;color:#fff;box-shadow:0 0 30px rgba(120,80,255,.35)}
+#lbbox h2{margin:0 0 10px;font-size:26px}#lbtabs{display:flex;flex-wrap:wrap;gap:6px}#lbtabs button{border:0;border-radius:999px;padding:7px 12px;background:#2f2a52;color:#cfc8ff;font:bold 13px 'Trebuchet MS',sans-serif;cursor:pointer}#lbtabs button.on{background:#7b2ff2;color:#fff}
+#lbnote{margin:10px 0 6px;font-size:13px;color:#9fd3ff}#lblist{flex:1;overflow:auto}
+.lbr{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#1c1838;margin-bottom:5px}.lbr b{font-size:16px}.lbr small{color:#a9a2d6;display:block}.lbr i{font-style:normal;font-weight:900;text-align:center;font-size:18px;color:#cfc8ff}
+.lbr.r1 i{color:#ffd23f}.lbr.r2 i{color:#dfe6f5}.lbr.r3 i{color:#ff9b6a}.lbr.me{outline:2px solid #2fd6ff}.lbr em{font-style:normal;font-weight:bold;color:#ffd23f}
+#lbclose{margin-top:10px;border:0;border-radius:12px;padding:10px;background:#2f2a5a;color:#fff;font:bold 15px 'Trebuchet MS',sans-serif;cursor:pointer}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -354,11 +361,12 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 4.5 L16.5 12 L9 19.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7 v5.3 l3.4 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
  <symbol id="i-portal" viewBox="0 0 48 48"><defs><radialGradient id="gPort"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#9fe8ff"/><stop offset=".75" stop-color="#5b3bd6"/><stop offset="1" stop-color="#1a0f4a"/></radialGradient></defs><circle cx="24" cy="24" r="21" fill="url(#gPort)" stroke="#e8c36a" stroke-width="3"/><g fill="none" stroke-linecap="round"><path d="M24 8 a16 16 0 0 1 16 16" stroke="#cfefff" stroke-width="2.6"/><path d="M40 24 a16 16 0 0 1-16 16" stroke="#8fd6ff" stroke-width="2"/><path d="M24 40 a16 16 0 0 1-16-16" stroke="#cfefff" stroke-width="2.6"/><path d="M8 24 a16 16 0 0 1 16-16" stroke="#8fd6ff" stroke-width="2"/><path d="M24 14 a10 10 0 0 1 10 10" stroke="#fff" stroke-width="2"/><path d="M24 34 a10 10 0 0 1-10-10" stroke="#fff" stroke-width="2"/></g></symbol>
+ <symbol id="i-rank" viewBox="0 0 24 24"><rect x="9" y="6" width="6" height="15" rx="1" fill="url(#gGold)" stroke="#0e1030" stroke-width="1.3"/><rect x="2.5" y="11" width="6" height="10" rx="1" fill="url(#gSil)" stroke="#0e1030" stroke-width="1.3"/><rect x="15.5" y="14" width="6" height="7" rx="1" fill="url(#gPink)" stroke="#0e1030" stroke-width="1.3"/><path d="M12 1.8 l0.9 1.8 2 0.3 -1.45 1.4 0.35 2 -1.8-0.95 -1.8 0.95 0.35-2 -1.45-1.4 2-0.3 z" fill="#fff3b0" stroke="#0e1030" stroke-width="0.6"/></symbol>
 </defs></svg>
  <div id="hlogo"><span class="lg1">Ne</span><span class="lg2">X</span><span class="lg1">verse</span><i class="orb"></i></div>
  <div id="htop">
   <div class="hbar"><img id="havatar"><b id="huser">Guest</b><span class="hsep"></span><svg class="si ic"><use href="#i-gem"/></svg><b id="hshards">0</b><span class="hsep"></span><svg class="si ic"><use href="#i-coin"/></svg><b id="hgold">0</b></div>
-  <button class="hsq" id="hmail" title="Mail"><svg class="si "><use href="#i-mail"/></svg><em>3</em></button><button class="hsq" id="hcomm" title="Community"><svg class="si "><use href="#i-chat"/></svg></button>
+  <button class="hsq" id="hrank" title="Leaderboards"><svg class="si"><use href="#i-rank"/></svg></button><button class="hsq" id="hmail" title="Mail"><svg class="si "><use href="#i-mail"/></svg><em>3</em></button><button class="hsq" id="hcomm" title="Community"><svg class="si "><use href="#i-chat"/></svg></button>
  </div>
  <div id="hleft">
   <button id="hplay"><svg class="si pl"><use href="#i-play"/></svg>Play</button>
@@ -379,6 +387,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  </div>
  <div id="htoast"></div>
 </div>
+<div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
 <div id="forge" class="ovl"><div id="forgebox"></div></div>
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
  <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>

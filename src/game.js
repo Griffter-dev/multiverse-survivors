@@ -1027,10 +1027,34 @@
   }
   function extract() {
     paused = true; document.exitPointerLock();
-    const bag = exped.bag; meta.shards += bag; meta.expBest = Math.max(meta.expBest || 0, bag); writeMeta();
+    const bag = exped.bag; postScore('exped', bag); meta.shards += bag; meta.expBest = Math.max(meta.expBest || 0, bag); writeMeta();
     $('wintitle').textContent = 'EXTRACTED!';
     $('winstats').textContent = 'Bag kept: +' + bag + ' Shards  ·  Survived ' + fmtTime(runTime) + '  ·  Level ' + level + '  ·  ' + kills + ' kills';
     exped = null; $('win').style.display = 'flex'; endRunRewards(false);
+  }
+
+  // ---------- Leaderboards ----------
+  const LB = { tower: ['Highest Tower floor', v => 'Floor ' + v], exped: ['Biggest Expedition bag', v => v + ' Shards'],
+    clear_desert: ['Fastest Desert Ruins clear', v => fmtTime(v)], clear_ocean: ['Fastest Ocean clear', v => fmtTime(v)], clear_city: ['Fastest Ruined City clear', v => fmtTime(v)] };
+  let lbBoard = 'tower';
+  async function drawLeaderboard() {
+    document.querySelectorAll('#lbtabs button').forEach(b => b.classList.toggle('on', b.dataset.b === lbBoard));
+    const A = window.NX_ACCOUNT, me = A && A.user();
+    $('lbnote').textContent = LB[lbBoard][0] + (me ? '' : '  ·  Log in (top right) to get on the board');
+    $('lblist').innerHTML = '<p style="color:#a9a2d6">Loading...</p>';
+    try {
+      const list = await A.board(lbBoard);
+      $('lblist').innerHTML = list.length ? list.map((e, i) => '<div class="lbr r' + (i + 1) + (me && e.u.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + (i + 1) + '</i><span><b>' + e.u.replace(/</g, '') + '</b><small>' + (e.c || '').replace(/</g, '') + '</small></span><em>' + LB[lbBoard][1](e.v) + '</em></div>').join('')
+        : '<p style="color:#a9a2d6">No scores yet. Be the first!</p>';
+    } catch (e) { $('lblist').innerHTML = '<p style="color:#ffb3c7">' + (e.message || 'Could not load the leaderboard.') + '</p>'; }
+  }
+  $('hrank').onclick = () => { $('lbm').style.display = 'flex'; drawLeaderboard(); };
+  $('lbclose').onclick = () => $('lbm').style.display = 'none';
+  document.querySelectorAll('#lbtabs button').forEach(b => b.onclick = () => { lbBoard = b.dataset.b; drawLeaderboard(); });
+  async function postScore(board, value) {
+    const A = window.NX_ACCOUNT; if (!A || !A.user()) return;
+    const r = await A.submitScore(board, value, fighter);
+    if (r && r.improved && r.rank) toast('New best! #' + r.rank + ' on the ' + LB[board][0] + ' leaderboard');
   }
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
@@ -1627,6 +1651,7 @@
     setTimeout(() => {
       paused = true; document.exitPointerLock();
       if (mapIdx >= meta.mapsUnlocked && mapIdx < MAPS.length - 1) { meta.mapsUnlocked = mapIdx + 1; writeMeta(); }
+      if (mode === 'normal') postScore('clear_' + MAP.id, Math.round(runTime));
       $('wintitle').textContent = MAP.name.toUpperCase() + ' CLEARED';
       $('winstats').textContent = (mapIdx < MAPS.length - 1 ? MAPS[mapIdx + 1].name + ' unlocked! · ' : '') + 'Cleared in ' + fmtTime(runTime) + '  ·  Level ' + level + '  ·  ' + kills + ' kills';
       $('win').style.display = 'flex'; endRunRewards(true);
@@ -2464,7 +2489,7 @@
     if (fighter === 'Krillion') { meta.krill = meta.krill || {}; meta.krill.kills = (meta.krill.kills || 0) + kills; if (won) meta.krill.wins = (meta.krill.wins || 0) + 1; if (zone >= 2) meta.krill.zone3 = 1; meta.krill.streak = Math.max(meta.krill.streak || 0, bestStreak); checkSkinGoals(); }
     if (won && mode === 'normal' && diff === meta.diffUnlocked && diff < DIFFS.length - 1) { meta.diffUnlocked++; setTimeout(() => popup(DIFFS[diff + 1].name + ' difficulty unlocked!', '#ff9b40'), 600); }
     checkAch(true);
-    const towerBonus = tower ? tower.shards : 0;
+    const towerBonus = tower ? tower.shards : 0; if (tower && tower.floor > 1) postScore('tower', tower.floor - 1);
     meta.shards += earned + towerBonus; writeMeta();
     const t = (tower ? ' · Tower floor ' + tower.floor : '') + ' · +' + (earned + towerBonus) + ' Shards (' + meta.shards + ' total)';
     if (won) $('winstats').textContent += t; else $('stats').textContent += t;
