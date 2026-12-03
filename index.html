@@ -523,6 +523,32 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 #evcount{border-radius:999px!important;clip-path:none!important}
 #supports *{border-color:rgba(255,255,255,.25)!important}#supports .sav,#supports i,#supports img{border-radius:50%!important;clip-path:none!important;background-color:rgba(255,255,255,.12)!important}
 #dodgecd{display:none!important} /* dodge still works with its key, no HUD button */
+
+/* ===== first-time guide ===== */
+#guide{display:none;position:fixed;inset:0;z-index:60;flex-direction:column;background:#232638;font-family:'Nunito','Trebuchet MS',sans-serif;color:#fff;border-top:8px solid transparent;border-image:repeating-linear-gradient(135deg,var(--gc) 0 10px,color-mix(in srgb,var(--gc) 70%,#fff) 10px 20px) 8}
+#gtop{display:flex;justify-content:center;align-items:center;padding:12px 18px;position:relative}
+#gtabs{display:flex;gap:8px}.gtab{display:inline-flex;align-items:center;gap:8px;height:34px;border-radius:999px;background:#1a1d2c;border:2px solid #34384f;padding:0 4px;font-weight:900;font-size:15px;position:relative}
+.gtab i{width:26px;height:26px;border-radius:50%;background:var(--tc);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.gtab.on{background:repeating-linear-gradient(135deg,var(--tc) 0 10px,color-mix(in srgb,var(--tc) 80%,#fff) 10px 20px);border-color:var(--tc);padding-right:16px}
+.gtab.on i{background:rgba(255,255,255,.3)}.gtab.done:after{content:'✓';position:absolute;right:-6px;top:-6px;width:16px;height:16px;border-radius:50%;background:#45c566;font-size:11px;display:flex;align-items:center;justify-content:center}
+#gskip{position:absolute;right:16px;background:#1a1d2c;border:0;border-radius:14px;color:#fff;font:900 15px 'Nunito',sans-serif;padding:10px 14px;cursor:pointer}#gskip kbd{background:#2e3248;border-radius:6px;padding:2px 6px;font-size:12px;margin-left:6px}
+#gmain{flex:1;display:flex;gap:20px;padding:0 18px;min-height:0;align-items:center}
+#gart{flex:0 0 47%;height:100%;max-height:calc(100% - 10px);border-radius:26px;border:3px solid color-mix(in srgb,var(--gc) 70%,#fff);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--gc) 45%,#1a1d2c) 0 22px,color-mix(in srgb,var(--gc) 32%,#1a1d2c) 22px 44px);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#gtext{flex:1}.ghead{display:flex;justify-content:space-between;align-items:center;color:var(--gc);font-weight:900;letter-spacing:1.5px;font-size:16px}.ghead em{font-style:normal;background:#1a1d2c;color:#cfd2e6;border-radius:999px;padding:2px 10px;font-size:13px;letter-spacing:0}
+#gtext h2{margin:4px 0 2px;font:900 28px 'Nunito',sans-serif}#gtext p{margin:0 0 10px;color:#dfe1ef;font-weight:700;font-size:15px}
+.grow2{display:flex;align-items:center;gap:12px;background:#1a1d2c;border-radius:14px;padding:8px 10px;margin:6px 0;font-weight:700;font-size:14px;color:#e8e9f5}
+.gico{flex:none;width:34px;height:34px;border-radius:10px;background:#2a2e44;display:flex;align-items:center;justify-content:center;font-style:normal;overflow:hidden}.gico b{font-size:13px;color:#fff}.gico .isvg{width:80%;height:80%}.gico .gmini{transform:scale(.25)}
+#gfoot{display:flex;align-items:center;gap:14px;padding:12px 18px}#gbar{flex:1;display:flex;gap:4px}#gbar u{flex:1;height:8px;border-radius:4px;background:#34384f;text-decoration:none}
+#gcount{font-weight:900;color:#cfd2e6;min-width:60px;text-align:center}#gnext.last{background:linear-gradient(180deg,#ff6670,#ec434f);box-shadow:0 5px 0 #a82630}
+.gcenter{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;position:relative}.gcenter .cart{width:300px;height:190px;border:0;background:none}
+.gcenter.grow .cart{width:120px;height:150px}.gport{border-radius:50%;border:4px solid #fff;background:radial-gradient(circle,#fff,#cfe6ff);image-rendering:pixelated;object-fit:cover}
+.gkeys{display:flex;flex-direction:column;align-items:center;gap:10px}.gkeys div{display:flex;gap:10px}.gkey{min-width:44px;height:44px;padding:0 10px;border-radius:10px;background:#1a1d2c;border:2px solid var(--kc);display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#fff}
+.gpath{display:flex;gap:40px;position:relative}.gpath span{width:70px;height:70px;border-radius:50%;background:var(--c);display:flex;align-items:flex-end;justify-content:center;font-weight:900;font-size:13px;padding-bottom:4px;box-shadow:0 5px 0 rgba(0,0,0,.3);border:3px solid #fff}
+.gcards{display:flex;gap:16px}.gcards div{width:130px;height:170px;border-radius:16px;border:3px solid var(--c);background:#232638;display:flex;flex-direction:column;align-items:center;overflow:hidden;transform:rotate(-4deg)}.gcards div:nth-child(2){transform:translateY(-14px)}.gcards div:nth-child(3){transform:rotate(4deg)}
+.gcards .cart{width:130px;height:120px;background:none;border:0}.gcards b{font-size:13px;margin-top:6px}
+.gtype{padding:6px 16px;border-radius:999px;font-weight:900;box-shadow:0 4px 0 rgba(0,0,0,.3)}.gitem{width:70px;height:70px;border-radius:16px;background:#232638;display:flex;align-items:center;justify-content:center}.gitem .isvg{width:80%;height:80%}
+.gportal{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#fff 0,#b67bff 25%,#5a2aa8 60%,transparent 70%);animation:pulse 1.6s infinite}
+.gluck{position:absolute;bottom:-50px;background:linear-gradient(100deg,#ff7a7a,#ec434f);padding:6px 18px;border-radius:10px;transform:rotate(-6deg);font:900 20px 'Nunito',sans-serif;box-shadow:0 4px 0 #a82630}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -590,6 +616,7 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 <div id="ultcut"></div>
 <div id="downed"><b>YOU'RE DOWN</b><span id="dnhelp"></span><i><u id="dnfill"></u></i><small id="dnwatch"></small></div>
 <div id="resumem" class="ovl"><div id="rsbox"><h2>Run in progress</h2><p>Your last run didn't finish. Pick it back up?</p><div id="rsinfo"></div><button id="rsgo" class="cpb pri">Resume run</button><button id="rsquit" class="cpb sec">Abandon run (no rewards)</button></div></div>
+<div id="guide"><div id="gtop"><div id="gtabs"></div><button id="gskip">Skip guide <kbd>Esc</kbd></button></div><div id="gmain"><div id="gart"></div><div id="gtext"></div></div><div id="gfoot"><div id="gbar"></div><button id="gback" class="pbtn dark">Back</button><span id="gcount"></span><button id="gnext" class="pbtn take">Next</button></div></div>
 <div id="coopm" class="ovl"><div id="cpbox"><h2>Play with friends</h2>
  <div id="cpjoin"><p>Host a room and share its code, or join a friend's room. Up to 4 players.</p><button id="cphost" class="cpb pri">Host a room</button>
   <div class="cprow"><input id="cpin" maxlength="4" placeholder="Room code"><button id="cpgo" class="cpb">Join</button></div></div>

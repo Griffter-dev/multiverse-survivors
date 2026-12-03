@@ -3343,6 +3343,91 @@
   $('rsquit').onclick = () => { clearRunSave(); $('resumem').style.display = 'none'; };
   setTimeout(() => { try { offerResume(); } catch (e) { console.error('Resume failed', e); } }, 50);
 
+
+  // ---------- First-time guide (PokeBonk-style chapters) ----------
+  // Shows once, the first time someone opens the site. Esc or "Skip guide" closes it.
+  const GKEY = (k, c) => '<span class="gkey" style="--kc:' + (c || '#6a7090') + '">' + k + '</span>';
+  const gPort = (n, sz) => '<img class="gport" style="width:' + (sz || 64) + 'px;height:' + (sz || 64) + 'px" src="' + charPortrait(n) + '">';
+  const gIco = h => '<i class="gico">' + h + '</i>';
+  const gItem = id => gIco(itemIcon(id));
+  const gTxt = t => gIco('<b>' + t + '</b>');
+  const GUIDE = [
+    ['First steps', '#e05a62', [
+      ['Welcome to NeXverse!', 'A multiverse <b>survivor</b>: your fighter takes on ever-bigger hordes from other worlds. You move, dodge and decide how they grow stronger.',
+        [[gTxt('&#8982;'), 'Your moves fire <b>on their own</b>: you just move, and aim if you want.'], [gItem('tome'), 'Level up, <b>pick cards</b> and get stronger mid-run.'], [gItem('crown'), 'Beat the <b>guardians</b> and the map\'s <b>shrine boss</b> to win.'], [gItem('coinpurse'), 'Every run gives rewards to upgrade outside of it.']],
+        () => '<div class="gcenter">' + moveArt('basic_Krillion') + '</div>'],
+      ['Controls', 'You\'re playing with <b>keyboard and mouse</b>. You can change any key in Settings.',
+        [[gTxt('W'), '<b>WASD</b> to move and the <b>mouse</b> for the camera (click the game to lock the pointer).'], [gTxt('&#9251;'), '<b>Space</b> jumps (hold to glide), <b>Shift</b> slides and <b>L</b> dodges.'], [gTxt('F'), '<b>F</b> interacts: chests, altars, portals, captures.'], [gTxt('R'), '<b>R</b> is your Ultimate, <b>C</b> opens a rift and <b>Esc</b> pauses.']],
+        () => '<div class="gkeys"><div>' + GKEY('W', '#3fbf7f') + '</div><div>' + GKEY('A', '#3fbf7f') + GKEY('S', '#3fbf7f') + GKEY('D', '#3fbf7f') + '</div><div>' + GKEY('Shift') + GKEY('Space', '#e05a62') + GKEY('F', '#f0a83a') + GKEY('R', '#a079ee') + GKEY('C') + '</div></div>'],
+    ]],
+    ['The run', '#2fae6e', [
+      ['Zones, guardians and portal', 'A classic run is <b>3 zones</b> on a new map each time. Level up, get ready and wake the <b>guardian</b> at its altar.',
+        [[gItem('crown'), 'Defeat the guardian to open the <b>portal</b> to the next zone.'], [gTxt('&#9733;'), 'After zone 3, the portal leads to the <b>shrine</b>: the final battle against the map\'s boss.'], [gTxt('!'), 'When time runs out, the guardian wakes up on its own.']],
+        () => '<div class="gpath"><span style="--c:#3fbf7f">Zone 1</span><span style="--c:#f0a83a">Zone 2</span><span style="--c:#e05a62">Zone 3</span><span style="--c:#a079ee">Shrine</span></div>'],
+      ['Experience and leveling up', 'Defeated enemies drop <b>XP shards</b>. When you level up you pick <b>one card</b>: a new move, a move upgrade or a <b>Tonic</b>.',
+        [[gTxt('&#8635;'), '<b>Refresh</b> swaps out the cards.'], [gTxt('&#187;'), '<b>Skip</b> takes nothing.'], [gTxt('&#10005;'), '<b>Banish</b> removes a card for the rest of the run.'], [gTxt('1-3'), 'Pick with the mouse or with keys <b>1 to 3</b>.']],
+        () => '<div class="gcards"><div style="--c:#5aa2ee">' + moveArt('plankton') + '<b>New move</b></div><div style="--c:#a079ee">' + moveArt('deepcut') + '<b>Upgrade</b></div><div style="--c:#72cc86">' + tonicArt('spa') + '<b>Tonic</b></div></div>'],
+      ['Moves, Tonics and stats', 'You start with your basic move and fill the slots as you go. Each move levels up to <b>level 8</b>.',
+        [[gTxt('6'), 'Six stats: <b>HP, Attack, Defense, Sp. Atk, Sp. Def, Speed</b>. Each move scales with one of them.'], [gIco(tonicArt('atk').replace(/class="cart[^"]*"/, 'class="gmini"')), '<b>Tonics</b> raise your stats. Rarer cards give more.'], [gTxt('8+8'), 'Two moves at level 8 can be fused at the <b>Nexus Forge</b>.']],
+        () => '<div class="gcenter grow">' + tonicArt('hp') + tonicArt('atk') + tonicArt('spa') + tonicArt('spe') + '</div>'],
+      ['Your Ultimate', 'Every fighter has an <b>Ultimate</b>, unlocked from the start. It charges as you deal damage.',
+        [[gTxt('R'), 'When the round button is full, press <b>R</b>.'], [gTxt('&#8593;'), 'It can\'t be leveled: it grows with the <b>stat</b> it scales with.']],
+        () => '<div class="gcenter">' + moveArt('krillion') + '</div>'],
+      ['Types and statuses', 'Fighters, moves and enemies have <b>types</b>. Some moves leave <b>statuses</b> like Burn, Stun or Sleep.',
+        [[gTxt('2x'), 'Hit an enemy with a type it\'s weak to for extra damage.'], [gTxt('&#9673;'), 'Each map\'s enemies have their own types: pick the right fighter.']],
+        () => '<div class="gcenter grow">' + ['Water', 'Fire', 'Nature', 'Storm', 'Ice', 'Metal', 'Shadow', 'Star'].map(t => '<span class="gtype" style="background:' + TYPE_COLORS[t] + '">' + t + '</span>').join('') + '</div>'],
+      ['Gold, chests and items', 'Enemies drop <b>Gold</b>. Open the map\'s <b>chests</b> for items that stay with you the whole run.',
+        [[gItem('coinpurse'), 'Each chest gives one item: <b>Take</b> it or <b>Sell</b> it.'], [gItem('lens'), 'Items go from <b>Common</b> to <b>Legendary</b> and say how many you can stack.'], [gItem('whistle'), 'A <b>Merchant</b> shows up now and then to sell items.']],
+        () => '<div class="gcenter grow">' + ['whetstone', 'boots', 'lens', 'charm', 'heart', 'crown'].map(i => '<span class="gitem">' + itemIcon(i) + '</span>').join('') + '</div>'],
+      ['Alphas and companions', '<b>Alphas</b> are big, tough enemies. Beat one and you can <b>capture</b> it: it fights with you for the rest of the run.',
+        [[gItem('collar'), 'Companions follow you and attack on their own.'], [gItem('whistle'), 'Some items make your companions stronger.']],
+        () => '<div class="gcenter">' + gPort(fighter || 'Krillion', 90) + '</div>'],
+      ['Rifts and the Nexus Forge', 'Earn <b>Rift Shards</b> on the map, then press <b>C</b> to open a <b>challenge rift</b> for big rewards.',
+        [[gTxt('C'), 'Rifts are short challenges: survive, hunt or race.'], [gTxt('&#9881;'), 'The <b>Nexus Forge</b> fuses two level-8 moves into a stronger one.'], [gTxt('&#8986;'), 'Your run is <b>saved</b>: close the page and pick it up later.']],
+        () => '<div class="gcenter"><span class="gportal"></span></div>'],
+    ]],
+    ['Game modes', '#7a5ae0', [
+      ['Classic and Survival', '<b>Classic</b>: clear the zones and the shrine. <b>Survival</b>: no portals, a non-stop horde. How long can you last?',
+        [[gTxt('&#9733;'), 'Winning a map unlocks the next one.'], [gTxt('&#9201;'), 'Survival has its own leaderboard, by time.']],
+        () => '<div class="gpath"><span style="--c:#3fbf7f">Desert</span><span style="--c:#5aa2ee">Ocean</span><span style="--c:#a079ee">City</span></div>'],
+      ['Tower and Expedition', '<b>Tower</b>: short floors with stacking curses. <b>Expedition</b>: grab loot and extract before the red night.',
+        [[gTxt('&#9650;'), 'Each Tower floor adds a curse: how high can you climb?'], [gTxt('&#9790;'), 'In Expedition, the night comes at 8 minutes. Extract to keep your loot.']],
+        () => '<div class="gcenter grow"><span class="gtype" style="background:#a079ee">Tower</span><span class="gtype" style="background:#e05a62">Expedition</span></div>'],
+      ['Co-op', 'Play Classic or Survival with <b>up to 3 friends</b>, each with their own fighter, on the same map.',
+        [[gTxt('#'), '<b>Host a room</b> and share the 4-letter code, or join a friend\'s.'], [gTxt('+'), 'Knocked down? A teammate <b>revives</b> you by standing next to you.'], [gTxt('XP'), 'Every kill gives XP to <b>everyone</b>.']],
+        () => '<div class="gcenter grow">' + ['N', 'X', 'V', 'S'].map(k => GKEY(k, '#a079ee')).join('') + '</div>'],
+    ]],
+    ['Community', '#3a7be0', [
+      ['Leaderboards and clans', 'The <b>leaderboard</b> ranks Tower climbs, Expeditions and map clears. Join a <b>clan</b> or start your own.',
+        [[gItem('crown'), 'Your best runs show up with your clan tag.'], [gTxt('&#9873;'), 'Clans hold up to 20 members.']],
+        () => '<div class="gcenter grow">' + gPort('Krillion', 70) + gPort('Noctia', 90) + '</div>'],
+      ['You\'re ready!', 'You\'ll discover the rest as you play: each system explains itself the first time it shows up.',
+        [[gTxt('&#9654;'), 'Start with a run on <b>Normal</b> in the Desert Ruins.'], [gItem('tome'), 'Make an <b>account</b> to keep your progress on any device.']],
+        () => '<div class="gcenter">' + gPort(fighter || 'Krillion', 110) + '<span class="gluck">Good luck!</span></div>'],
+    ]],
+  ];
+  const GPAGES = []; GUIDE.forEach(([name, col, pages], ci) => pages.forEach((pg, pi) => GPAGES.push({ ci, pi, n: pages.length, name, col, pg })));
+  let gIdx = 0;
+  function drawGuide() {
+    const P = GPAGES[gIdx], [title, desc, rows, art] = P.pg;
+    const el = $('guide'); el.style.setProperty('--gc', P.col);
+    $('gtabs').innerHTML = GUIDE.map(([name, col], i) => '<span class="gtab' + (i === P.ci ? ' on' : '') + (i < P.ci ? ' done' : '') + '" style="--tc:' + col + '"><i>' + (i + 1) + '</i>' + (i === P.ci ? name : '') + '</span>').join('');
+    $('gart').innerHTML = art();
+    $('gtext').innerHTML = '<div class="ghead"><span>CHAPTER ' + (P.ci + 1) + ' · ' + P.name.toUpperCase() + '</span><em>' + (P.pi + 1) + '/' + P.n + '</em></div><h2>' + title + '</h2><p>' + desc + '</p>' + rows.map(([ic, t]) => '<div class="grow2">' + ic + '<span>' + t + '</span></div>').join('');
+    $('gbar').innerHTML = GPAGES.map((q, i) => '<u style="' + (i <= gIdx ? 'background:' + q.col : '') + (i === gIdx ? ';flex:2' : '') + '"></u>').join('');
+    $('gcount').textContent = (gIdx + 1) + ' / ' + GPAGES.length;
+    $('gback').disabled = gIdx === 0;
+    const last = gIdx === GPAGES.length - 1; $('gnext').textContent = last ? 'Let\'s play!' : 'Next'; $('gnext').classList.toggle('last', last);
+  }
+  function openGuide() { gIdx = 0; drawGuide(); $('guide').style.display = 'flex'; }
+  function closeGuide() { $('guide').style.display = 'none'; try { localStorage.setItem('nxGuideDone', '1'); } catch (e) {} }
+  $('gnext').onclick = () => { if (gIdx === GPAGES.length - 1) return closeGuide(); gIdx++; drawGuide(); };
+  $('gback').onclick = () => { if (gIdx > 0) { gIdx--; drawGuide(); } };
+  $('gskip').onclick = closeGuide;
+  addEventListener('keydown', e => { if ($('guide').style.display !== 'flex') return; if (e.key === 'Escape') closeGuide(); else if (e.key === 'ArrowRight' || e.key === 'Enter') $('gnext').onclick(); else if (e.key === 'ArrowLeft') $('gback').onclick(); });
+  if ($('helpbtn')) { const h = $('helpbtn').onclick; $('helpbtn').onclick = e => { if (!inGame) return openGuide(); if (h) h(e); }; }
+  setTimeout(() => { try { if (!localStorage.getItem('nxGuideDone') && !loadRunSave()) openGuide(); } catch (e) {} }, 60);
+
   function loop() {
     const rdt = Math.min(clock.getDelta(), 0.05); if (slowT > 0) slowT -= rdt; const dt = rdt * (slowT > 0 ? 0.3 : 1);
     if (freezeT > 0) freezeT -= dt;
