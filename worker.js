@@ -166,6 +166,7 @@ const ROOM_MAX = 4;
 function roomInfo(socks) { return socks.map(w => w.deserializeAttachment()).filter(Boolean).map(a => ({ id: a.id, name: a.name, char: a.char, host: a.host })); }
 function roomSend(w, obj) { try { w.send(JSON.stringify(obj)); } catch (e) {} }
 function roomMessage(socks, ws, raw) {
+  if (typeof raw !== 'string' || raw.length > 200000) return; // ignore junk
   let m; try { m = JSON.parse(raw); } catch (e) { return; }
   const me = ws.deserializeAttachment(); if (!me) return;
   if (m.t === 'hello') {
@@ -175,7 +176,7 @@ function roomMessage(socks, ws, raw) {
     return;
   }
   if (m.t === 'char') { me.char = String(m.char || '').slice(0, 24); ws.serializeAttachment(me); }
-  if ((m.t === 'start' || m.t === 'lobby') && !me.host) return; // only the host starts the run or changes the map
+  if (['start', 'lobby', 'zone', 'win', 'altar', 'portal'].includes(m.t) && !me.host) return; // only the host runs the map: start, zones, altar, portal, win
   m.id = me.id; const out = JSON.stringify(m);
   for (const w of socks) if (w !== ws) { try { w.send(out); } catch (e) {} }
 }

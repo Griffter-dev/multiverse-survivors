@@ -132,6 +132,12 @@
   };
   let camYaw = 0, camPitch = 0.38;
   const enemies = [];
+  // Co-op state. The host's game runs the real enemies; guests draw copies ("ghosts") and send their hits to the host.
+  const coop = { ws: null, code: '', id: '', host: false, players: {}, remotes: {}, sendT: 0, started: false,
+    ghosts: new Map(), statics: new Map(), out: { dm: {}, st: [], sg: [], kb: [], nd: [] }, kills: [], hits: [], needStatic: new Set(), altarAt: null };
+  const coopGuest = () => coop.started && !coop.host, coopHostRun = () => coop.started && coop.host;
+  const coopCount = () => coop.started ? Math.max(1, Object.keys(coop.players).length) : 1;
+  let nidSeq = 0, coopFrozen = false; // coopFrozen: a menu is open during co-op (the world keeps running, you can't act and can't be hurt)
 
   let totalDmg = 0;
   let runTime = 0, kills = 0, level = 1, xp = 0, paused = true, mode = 'normal', bossSpawned = false, bossRef = null;
@@ -208,6 +214,7 @@
   const DISABLING = ['stun', 'sleep', 'frozen', 'shocked'];
   function applyStatus(e, k, dur, power = 1) {
     if (!e || e.dead) return; e.st = e.st || {}; e.stPow = e.stPow || {};
+    if (e.net) coop.out.st.push([e.nid, k, +dur.toFixed(2), power]);
     if (e.boss && DISABLING.includes(k)) dur *= 0.35; // bosses shrug disables off quickly
     e.st[k] = Math.max(e.st[k] || 0, dur); e.stPow[k] = Math.max(e.stPow[k] || 0, power);
   }
@@ -218,7 +225,7 @@
     let tags = '';
     for (const k in e.st) {
       if (e.st[k] <= 0) continue; e.st[k] -= dt;
-      if (k === 'burn' || k === 'bleed') { e.stAcc = (e.stAcc || 0) + dt; if (e.stAcc >= 0.5) { e.stAcc = 0; hurtEnemy(e, Math.max(1, Math.round(e.stPow[k] * (k === 'bleed' ? 1.3 : 1))), STATUS[k][1]); if (e.dead) return; } }
+      if ((k === 'burn' || k === 'bleed') && !e.net) { e.stAcc = (e.stAcc || 0) + dt; if (e.stAcc >= 0.5) { e.stAcc = 0; hurtEnemy(e, Math.max(1, Math.round(e.stPow[k] * (k === 'bleed' ? 1.3 : 1))), STATUS[k][1]); if (e.dead) return; } }
       tags += '<u style="background:' + STATUS[k][1] + '">' + STATUS[k][0] + '</u>';
     }
     if (e.stTags !== tags) { e.stTags = tags; let el = e.bar.querySelector('q'); if (!el) { el = document.createElement('q'); e.bar.appendChild(el); } el.innerHTML = tags; }
@@ -278,8 +285,9 @@
     const maxHp = Math.round(T.enemyHp * DIFFS[diff].hp * (1 + zone * 0.8) * (1 + T.hpPerMin * runTime / 60) * (tower ? tower.hp * (1 + 0.12 * (tower.floor - 1)) : 1) * (exped && exped.night ? 2.2 : 1));
     enemies.push({ g, plane, pm, texs, A, animT: 0, strikeT: 0, hitT: 0, mat: bodyMat, hp: maxHp, maxHp, burnT: 0, orbitCd: 0, state: 'chase', t: 0, kind: 'yellow', stagger: 0, bar, dead: false, flash: 0 });
     const e = enemies[enemies.length - 1];
+    e.nid = opts.nid || (coopGuest() ? 500000 : 0) + ++nidSeq; if (opts.net) e.net = true;
     { const zt = zoneTypes(MAP, zone); e.type = opts.boss ? (MAP_TYPES[MAP.id] || MAP_TYPES.desert).boss : opts.elite || Math.random() < 0.65 ? zt[0] : zt[1]; }
-    if (!opts.boss) { const sp = opts.species || speciesOf(MAP, e.type); if (sp) { e.species = sp; e.type = sp.type; const st = speciesTex(sp.id);
+    if (!opts.boss) { const sp = opts.net ? opts.species : opts.species || speciesOf(MAP, e.type); if (sp) { e.species = sp; e.type = sp.type; const st = speciesTex(sp.id);
       if (st) { for (const k of Object.keys(EANIM)) { const t = st[k].clone(); t.needsUpdate = true; texs[k] = t; } pm.userData.base = [1, 1, 1]; pm.color.setRGB(1, 1, 1); }
       else { pm.userData.base = sp.tint.slice(); pm.color.setRGB(sp.tint[0], sp.tint[1], sp.tint[2]); } } }
     bar.insertAdjacentHTML('beforeend', '<s style="background:' + TYPE_COLORS[e.type] + '">' + e.type + '</s>');
@@ -292,12 +300,14 @@
       e.elite = true; e.maxHp = e.hp = e.maxHp * 5; g.scale.setScalar(1.5); e.baseScale = 1.5;
       bar.classList.add('elite'); e.onDeath = opts.onDeath;
     }
+    if (coopHostRun() && coopCount() > 1) e.maxHp = e.hp = Math.round(e.maxHp * (1 + 0.35 * (coopCount() - 1))); // tougher with more players
     return e;
   }
   function spawnAroundPlayer() {
+    const c = coopSpawnCenter();
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 6;
-      const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
       if (Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !blockedAt(x, z)) return spawnEnemy(x, z);
     }
   }
@@ -402,16 +412,24 @@
     if (castMul !== 1) total = Math.round(total * castMul); // fused / bonded moves
     if (hasSt(e, 'curse')) total = Math.round(total * 1.25);
     if (hasSt(e, 'sleep')) e.st.sleep = 0; // any hit wakes a sleeping enemy
+    if (e.net) { // a guest's hit: show it now, the host's game applies it and decides the kill
+      e.hp -= total; e.flash = 0.12; e.hitT = 0.2; e.predT = 0.5; totalDmg += total; player.ult = Math.min(100, player.ult + total / (40 + level * 6));
+      floatNum(e.g.position, total, color, tm); coop.out.dm[e.nid] = (coop.out.dm[e.nid] || 0) + total; return;
+    }
     e.hp -= total; e.flash = 0.12; totalDmg += total; player.ult = Math.min(100, player.ult + total / (40 + level * 6));
     floatNum(e.g.position, total, color, tm); e.hitT = 0.2;
-    if (e.hp <= 0) {
-      if (e.onDeath) e.onDeath();
-      onEnemyKilled(e);
-      e.dead = true; e.bar.remove(); addSanity(4); kills++; player.ult = Math.min(100, player.ult + (e.elite ? 10 : 1.5));
-      dropXp(e.g.position); spawnFx('burst', e.g.position.x, e.g.position.z, e.boss ? 7 : e.elite ? 4 : 2.6, Math.random() < 0.5, 1);
-      enemies.splice(enemies.indexOf(e), 1);
-      e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); e.anim = null; e.animT = 0; corpses.push(e);
-    }
+    if (e.hp <= 0) { player.ult = Math.min(100, player.ult + (e.elite ? 10 : 1.5)); killEnemy(e); }
+  }
+  // Every kill drops XP (and the usual kill loot) for every player in co-op: each player gets their own copy.
+  function killEnemy(e) {
+    if (e.dead) return;
+    if (e.onDeath && !e.net) e.onDeath();
+    onEnemyKilled(e);
+    e.dead = true; e.bar.remove(); addSanity(4); kills++;
+    dropXp(e.g.position); spawnFx('burst', e.g.position.x, e.g.position.z, e.boss ? 7 : e.elite ? 4 : 2.6, Math.random() < 0.5, 1);
+    const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1);
+    e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); e.anim = null; e.animT = 0; corpses.push(e);
+    if (e.net) coop.ghosts.delete(e.nid); else if (coopHostRun()) coop.kills.push(e.nid);
   }
   function floatNum(pos, text, color, tm = 1) {
     const v = pos.clone(); v.y += 2.8; v.project(camera);
@@ -448,7 +466,7 @@
         const chance = 0.45 + player.combo * 0.15 + player.sanity / 100;
         if (Math.random() < chance) {
           popup('CLASH WON!', '#f5d76e'); addSanity(8);
-          e.state = 'stagger'; e.stagger = T.staggerTime; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1);
+          e.state = 'stagger'; e.stagger = T.staggerTime; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); if (e.net) coop.out.sg.push(e.nid);
           damageEnemy(e, dmg * S.dmg * 1.5);
         } else {
           popup('CLASH LOST', '#ff9b8a'); e.state = 'chase'; e.t = T.enemyRest; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1);
@@ -461,23 +479,26 @@
   }
 
   function enemyStrike(e) {
+    const hostNet = !e.net && coopHostRun(), wk = hasSt(e, 'weaken') ? 0.7 : 1;
+    if (hostNet && e.boss && e.kind === 'red') { for (const id in coop.remotes) { const r = coop.remotes[id]; if (r.hp > 0 && Math.hypot(r.x - e.g.position.x, r.z - e.g.position.z) < 6) coop.hits.push([id, e.nid, Math.round(e.dmg * wk), 1, 1]); } }
+    else if (hostNet && e.tgtId) { coop.hits.push([e.tgtId, e.nid, Math.round((e.dmg || T.enemyDmg) * wk), e.kind === 'yellow' ? 0 : 1, 0]); return; }
     if (e.boss && e.kind === 'red') {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.6, 32), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(e.g.position.x, 0.1, e.g.position.z); scene.add(ring);
       let t = 0; const grow = () => { t += 0.05; ring.scale.setScalar(1 + t * 30); ring.material.opacity = 1 - t * 3; if (t < 0.33) requestAnimationFrame(grow); else scene.remove(ring); }; grow();
       const d = Math.hypot(player.pos.x - e.g.position.x, player.pos.z - e.g.position.z);
-      if (d < 6 && !player.dead) { if (player.iframeT > 0) popup('DODGED', '#9fd3ff'); else hurtPlayer(e.dmg); }
+      if (d < 6 + (e.net ? 1.5 : 0) && !player.dead) { if (player.iframeT > 0) { if (!coopFrozen) popup('DODGED', '#9fd3ff'); } else hurtPlayer(e.dmg); }
       return;
     }
-    strikeMul = hasSt(e, 'weaken') ? 0.7 : 1;
+    strikeMul = !e.net && hasSt(e, 'weaken') ? 0.7 : 1;
     const to = player.pos.clone().sub(e.g.position); to.y = 0;
-    if (to.length() > (e.reach || T.enemyReach) + 0.4 || player.dead) return;
-    if (player.iframeT > 0) { popup('DODGED', '#9fd3ff'); return; }
+    if (to.length() > (e.reach || T.enemyReach) + (e.net ? 1.6 : 0.4) || player.dead) return; // guests get a little slack for lag
+    if (player.iframeT > 0) { if (!coopFrozen) popup('DODGED', '#9fd3ff'); return; }
     if (player.y > 1.0) { popup('JUMPED', '#9fd3ff'); return; }
     const sinceParry = player.parryT >= 0 ? player.parryT : 99;
     if (e.kind === 'yellow' && sinceParry <= T.parryWindow) {
       popup('PERFECT PARRY!', '#f5d76e'); addSanity(10); onPerfectParry();
-      e.stagger = T.staggerTime; e.state = 'stagger';
+      e.stagger = T.staggerTime; e.state = 'stagger'; if (e.net) coop.out.sg.push(e.nid);
       if (S.lv.shock) shockwave(e.g.position, 3 + S.lv.shock, 12 * S.lv.shock);
       return;
     }
@@ -522,7 +543,8 @@
     if (player.parryT >= 0) { player.parryT += dt; if (player.parryT > 0.4) player.parryT = -1; }
 
     const prevX = player.pos.x, prevZ = player.pos.z;
-    if (!player.dead) {
+    if (coopFrozen) { player.iframeT = Math.max(player.iframeT, 0.2); if (player.anim === 'run') setAnim('idle'); }
+    if (!player.dead && !coopFrozen) {
       const input = new THREE.Vector3();
       if (held('up')) input.add(camFwd); if (held('down')) input.sub(camFwd);
       if (held('right')) input.add(camRight); if (held('left')) input.sub(camRight);
@@ -619,10 +641,12 @@
     // Enemies
     for (const e of enemies.slice()) {
       if (e.dead) continue;
-      const to = player.pos.clone().sub(e.g.position); to.y = 0;
-      const dist = to.length();
+      const tg = enemyTarget(e);
+      const to = new THREE.Vector3(tg.x - e.g.position.x, 0, tg.z - e.g.position.z);
+      const dist = to.length(); e.tdist = dist; e.tgtX = tg.x; e.tgtZ = tg.z; e.tgtId = tg.id;
       const epx = e.g.position.x, epz = e.g.position.z;
       e.t -= dt; e.flash -= dt;
+      if (e.net) ghostTick(e, dt); else {
       if (e.boss && !e.enraged && e.hp < e.maxHp / 2 && e.state !== 'phase') {
         e.state = 'phase'; e.t = 1.2; e.mat.emissive.setHex(0); popup('THE BOSS IS ENRAGED!', '#ff5e5e'); shake(0.4, 1.0);
       }
@@ -639,8 +663,8 @@
         e.mat.emissive.setHex(e.flash > 0 ? 0x555555 : 0x000000);
         if (e.slowT > 0) e.slowT -= dt; if (e.dragged > 0) e.dragged -= dt;
         if (disabled(e)) { /* stunned, asleep, frozen or shocked: can't move or attack */ }
-        else if (dist > (e.reach || T.enemyReach) * 0.8 && !player.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (tower ? tower.spd : 1) * (exped && exped.night ? 1.35 : 1) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
-        else if (e.t <= 0 && !player.dead) { e.state = 'windup'; e.t = e.windup || T.enemyWindup; e.kind = Math.random() < (e.boss ? 0.5 : 0.7) ? 'yellow' : 'red'; }
+        else if (dist > (e.reach || T.enemyReach) * 0.8 && !tg.dead && !(e.dragged > 0)) { if (!hasSt(e, 'root')) e.g.position.addScaledVector(to.normalize(), (e.speed || T.enemySpeed) * (tower ? tower.spd : 1) * (exped && exped.night ? 1.35 : 1) * (e.slowT > 0 || hasSt(e, 'slow') ? 0.5 : 1) * dt); }
+        else if (e.t <= 0 && !tg.dead) { e.state = 'windup'; e.t = e.windup || T.enemyWindup; e.kind = Math.random() < (e.boss ? 0.5 : 0.7) ? 'yellow' : 'red'; }
       } else if (e.state === 'windup') {
         if (disabled(e)) { e.state = 'chase'; e.t = 0.6; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); continue; }
         const now = e.t <= T.strikeCue;
@@ -658,6 +682,7 @@
       if (HG) { if (stepBlocked(epx, epz, e.g.position.x, e.g.position.z, groundY(epx, epz) + 0.4)) { if (!stepBlocked(epx, epz, epx, e.g.position.z, groundY(epx, epz) + 0.4)) e.g.position.x = epx; else if (!stepBlocked(epx, epz, e.g.position.x, epz, groundY(epx, epz) + 0.4)) e.g.position.z = epz; else if (!e.boss) { e.g.position.x = epx; e.g.position.z = epz; } }
         e.g.position.y = groundY(e.g.position.x, e.g.position.z); }
       else if (!e.boss) slide(e.g.position, epx, epz);
+      } // end of host-side enemy AI
       // health bar
       const v = e.g.position.clone(); v.y += 3; v.project(camera);
       e.bar.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; e.bar.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
@@ -697,11 +722,11 @@
     for (const e of enemies) {
       e.g.rotation.y = camYaw;
       e.strikeT -= dt; e.hitT -= dt;
-      const moving = e.state === 'chase' && Math.hypot(player.pos.x - e.g.position.x, player.pos.z - e.g.position.z) > (e.reach || T.enemyReach) * 0.8;
+      const moving = e.net ? e.netMove : e.state === 'chase' && (e.tdist != null ? e.tdist : Math.hypot(player.pos.x - e.g.position.x, player.pos.z - e.g.position.z)) > (e.reach || T.enemyReach) * 0.8;
       let want = e.state === 'phase' ? 'phase' : e.state === 'stagger' ? 'stagger' : e.state === 'windup' ? 'windup' : e.strikeT > 0 ? 'strike' : e.hitT > 0 ? 'hit' : moving ? 'run' : 'idle';
       if (e.boss) want = want === 'run' ? 'walk' : want === 'windup' && e.kind === 'red' ? 'slamwind' : want === 'strike' && e.kind === 'red' ? 'slam' : want;
-      const toP = player.pos.clone().sub(e.g.position);
-      animateEnemy(e, want, toP.dot(camRight) > 0, dt);
+      const fx_ = e.net ? e.faceX || 0 : (e.tgtX != null ? e.tgtX : player.pos.x) - e.g.position.x, fz_ = e.net ? e.faceZ || 0 : (e.tgtZ != null ? e.tgtZ : player.pos.z) - e.g.position.z;
+      animateEnemy(e, want, fx_ * camRight.x + fz_ * camRight.z > 0, dt);
     }
     for (const c of corpses.slice()) {
       c.g.rotation.y = camYaw; animateEnemy(c, 'death', c.flipped, dt);
@@ -771,7 +796,7 @@
     if (player.cleverT > 0) { player.cleverT -= dt; if (player.cleverT <= 0) { player.stunT = player.cleverDur * 0.33; popup('Stunned...', '#bbb'); } }
     if (player.stunT > 0) player.stunT -= dt;
     for (const e of enemies) if (e.summoner && !e.dead) { e.sumT = (e.sumT || 4) - dt; if (e.sumT <= 0) { e.sumT = 4; for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28; if (!blockedAt(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2)) spawnEnemy(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2); } } }
-    nocTick(dt); coopTick(dt);
+    nocTick(dt);
     if (S.regen > 0 && !player.dead) player.hp = Math.min(player.maxHp, player.hp + S.regen * dt);
     zoneTime += dt;
     if (mode === 'tower') updateTower();
@@ -779,11 +804,11 @@
     const lastZone = inShrine();
     if (mode === 'normal' && !lastZone) {
       checkForge();
-      if (!goldenDone && !MAP.zones[zone].shrine && zoneTime >= goldenT) { goldenDone = true; spawnGolden(); }
-      if (!guardian && !portalOpen && zoneTime >= ZONE_TIME) { popup('Time is up: the guardian wakes!', '#ff9b40'); wakeGuardian(); }
-      MINIBOSS_AT.forEach((t, i) => { if (zoneTime >= t && zoneTime - dt < t) spawnMiniboss(i ? 'summoner' : 'totem'); });
+      if (!coopGuest() && !goldenDone && !MAP.zones[zone].shrine && zoneTime >= goldenT) { goldenDone = true; spawnGolden(); }
+      if (!coopGuest() && !guardian && !portalOpen && zoneTime >= ZONE_TIME) { popup('Time is up: the guardian wakes!', '#ff9b40'); wakeGuardian(); }
+      if (!coopGuest()) MINIBOSS_AT.forEach((t, i) => { if (zoneTime >= t && zoneTime - dt < t) spawnMiniboss(i ? 'summoner' : 'totem'); });
     }
-    if (mode === 'normal' && lastZone && !bossSpawned) {
+    if (mode === 'normal' && lastZone && !bossSpawned && !coopGuest()) {
       if (zoneTime >= BOSS_TIME) {
         bossSpawned = true; popup('BOSS: ' + MAP.boss.toUpperCase(), '#c9b6ff');
         const a = Math.random() * Math.PI * 2;
@@ -794,9 +819,9 @@
     else $('bossbar').style.display = 'none';
     const cap = Math.round(Math.min(T.maxEnemies, T.startCap + zone * 6 + Math.floor(zoneTime / 60 * T.capPerMin)) * Math.min(1.5, DIFFS[diff].spawn)) + (tower ? 4 + tower.cap + tower.floor : 0) + (exped && exped.night ? 14 : 0);
     spawnT -= dt;
-    if (spawnT <= 0 && enemies.length < cap) { spawnAroundPlayer(); if (runTime > 60) spawnAroundPlayer(); spawnT = Math.max(0.5, T.spawnEvery - runTime / 120) / DIFFS[diff].spawn; }
+    if (!coopGuest() && spawnT <= 0 && enemies.length < cap * (1 + 0.5 * (coopCount() - 1))) { spawnAroundPlayer(); if (runTime > 60) spawnAroundPlayer(); spawnT = Math.max(0.5, T.spawnEvery - runTime / 120) / DIFFS[diff].spawn; }
     // XP shards: magnet + pickup
-    for (const s of shards.slice()) {
+    for (const s of coopFrozen ? [] : shards.slice()) {
       s.rotation.y += dt * 3;
       const d = Math.hypot(player.pos.x - s.position.x, player.pos.z - s.position.z);
       if (d < T.pickupRange * S.pickup) s.position.lerp(new THREE.Vector3(player.pos.x, player.pos.y + 0.6, player.pos.z), Math.min(1, dt * 10));
@@ -1160,7 +1185,6 @@
   // Host a room (4-letter code) or join one; the host picks the map, mode and difficulty and starts. Everyone sends
   // their position and animation ~10 times a second; other players are drawn as their characters with name tags.
   // (Shared enemies, damage and loot come in the next co-op milestone.)
-  const coop = { ws: null, code: '', id: '', host: false, players: {}, remotes: {}, sendT: 0, started: false };
   const guestNo = 100 + Math.floor(Math.random() * 900);
   const coopName = () => (window.NX_ACCOUNT && NX_ACCOUNT.user()) || 'Guest ' + guestNo;
   function coopUrl(code) { const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'; return proto + '//' + location.host + '/api/room/' + code; }
@@ -1178,11 +1202,27 @@
     if (m.t === 'welcome') { coop.id = m.id; coop.host = m.host; coop.players = {}; for (const p of m.players) coop.players[p.id] = p; $('cpmsg').textContent = ''; }
     else if (m.t === 'join') { coop.players[m.p.id] = m.p; toast(m.p.name + ' joined the room'); if (coop.host) coopSend({ t: 'lobby', map: mapIdx, mode: runMode, diff }); }
     else if (m.t === 'leave') { const p = coop.players[m.id]; delete coop.players[m.id]; dropRemote(m.id); if (p) toast(p.name + ' left'); }
-    else if (m.t === 'host') { for (const id in coop.players) coop.players[id].host = id === m.id; if (m.id === coop.id) { coop.host = true; toast('You are now the host'); } }
+    else if (m.t === 'host') { for (const id in coop.players) coop.players[id].host = id === m.id; if (m.id === coop.id) { coop.host = true; toast('You are now the host'); coopTakeOver(); } }
     else if (m.t === 'char') { if (coop.players[m.id]) coop.players[m.id].char = m.char; dropRemote(m.id); }
     else if (m.t === 'lobby') { if (!coop.started) { if (m.map <= meta.mapsUnlocked) previewMap(m.map); runMode = m.mode; diff = m.diff; drawMsel(); } }
     else if (m.t === 'start') { coopStart(m); }
-    else if (m.t === 's') { if (coop.started) updateRemote(m); }
+    else if (m.t === 's') {
+      if (!coop.started) return;
+      updateRemote(m);
+      const fromHost = coop.players[m.id] && coop.players[m.id].host;
+      if (fromHost && !coop.host && m.en) coopSnap(m);
+      if (coop.host) coopFromGuest(m);
+      return; // no lobby redraw for the 10-per-second updates
+    }
+    else if (!coop.started) { /* run messages below only matter in a run */ }
+    else if (m.t === 'altar' && !coop.host) { coop.altarAt = [m.x, m.z]; const a = events.find(v => v.type === 'altar'); if (a) { a.grp.position.set(m.x, groundY(m.x, m.z), m.z); altarPos = [m.x, m.z]; } }
+    else if (m.t === 'portal' && !coop.host) { if (!events.some(v => v.type === 'portal')) openPortal(m.final, [m.x, m.z]); }
+    else if (m.t === 'zone' && !coop.host) { coop.altarAt = null; coop.statics.clear(); if (m.z === zone + 1) nextZone(); }
+    else if (m.t === 'win' && !coop.host) { if ($('win').style.display !== 'flex') winRun(); }
+    else if (m.t === 'req' && coop.host && inGame) {
+      if (m.a === 'altar' && mode === 'normal' && !guardian && !portalOpen) wakeGuardian();
+      if (m.a === 'portal') { const pt = events.find(v => v.type === 'portal' && v.state !== 'spawning'); if (pt) startEvent(pt); }
+    }
     drawLobby();
   }
   function drawLobby() {
@@ -1192,7 +1232,9 @@
     $('cpcode').textContent = coop.code;
     $('cplist').innerHTML = list.map(p => '<div class="cpp"><img src="' + charPortrait(p.char || 'Krillion') + '"><b>' + esc(p.name) + (p.id === coop.id ? ' (you)' : '') + '</b><small>' + esc(p.char) + (p.host ? ' · Host' : '') + '</small></div>').join('');
     $('cpstart').style.display = coop.host ? '' : 'none'; $('cpwait').style.display = coop.host ? 'none' : '';
-    $('cpstart').textContent = 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival', tower: 'Tower', expedition: 'Expedition' }[runMode] || runMode);
+    const okMode = runMode === 'normal' || runMode === 'endless';
+    $('cpstart').disabled = !okMode;
+    $('cpstart').textContent = okMode ? 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival' }[runMode]) : 'Co-op works in Classic and Survival for now: pick one';
   }
   function coopStart(m) {
     coop.started = true; $('coopm').style.display = 'none';
@@ -1214,12 +1256,29 @@
   function updateRemote(m) {
     const r = coop.remotes[m.id] || makeRemote(m.id); if (!r) return;
     r.tx = m.x; r.ty = m.y || 0; r.tz = m.z; if (!r.seen) { r.x = m.x; r.z = m.z; r.seen = true; }
-    if (m.a !== r.anim) { r.anim = ANIM[m.a] ? m.a : 'idle'; r.animT = 0; } r.flip = !!m.f; r.hp = m.hp; r.mhp = m.mhp;
+    if (m.a !== r.anim) { r.anim = ANIM[m.a] ? m.a : 'idle'; r.animT = 0; } r.flip = !!m.f; r.hp = m.hp; r.mhp = m.mhp; r.fz = !!m.fz;
   }
   function coopTick(dt) {
     if (!coop.started) return;
     coop.sendT -= dt;
-    if (coop.sendT <= 0 && inGame) { coop.sendT = 0.1; coopSend({ t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), a: player.anim, f: player.flip ? 1 : 0, hp: Math.round(player.hp), mhp: player.maxHp }); }
+    if (coop.sendT <= 0 && inGame) {
+      coop.sendT = 0.1;
+      const m = { t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), a: player.anim, f: player.flip ? 1 : 0, hp: Math.round(player.hp), mhp: player.maxHp, fz: paused ? 1 : 0 };
+      if (coop.host) {
+        m.z = zone; m.en = []; m.nw = [];
+        for (const e of enemies) { if (e.dead) continue;
+          m.en.push([e.nid, +e.g.position.x.toFixed(1), +e.g.position.z.toFixed(1), Math.max(0, Math.round(e.hp)), ({ chase: 0, windup: 1, stagger: 2, phase: 3 }[e.state] || 0) * 4 + (e.kind === 'red' ? 2 : 0) + (e.state === 'windup' && e.t <= T.strikeCue ? 1 : 0)]);
+          if (!e.sentS || coop.needStatic.has(e.nid)) { e.sentS = true; m.nw.push(ghostStatic(e)); } }
+        coop.needStatic.clear(); if (!m.nw.length) delete m.nw;
+        if (coop.kills.length) { m.k = coop.kills; coop.kills = []; }
+        if (coop.hits.length) { m.h = coop.hits; coop.hits = []; }
+      } else {
+        const o = coop.out;
+        if (Object.keys(o.dm).length) m.dm = o.dm; if (o.st.length) m.st = o.st; if (o.sg.length) m.sg = o.sg; if (o.kb.length) m.kb = o.kb; if (o.nd.length) m.nd = [...new Set(o.nd)];
+        coop.out = { dm: {}, st: [], sg: [], kb: [], nd: [] };
+      }
+      coopSend(m);
+    }
     for (const id in coop.remotes) {
       const r = coop.remotes[id]; const k = Math.min(1, dt * 12);
       r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k; r.y += (r.ty - r.y) * k;
@@ -1234,6 +1293,105 @@
       r.tag.innerHTML = esc(coop.players[id] ? coop.players[id].name : '') + (r.mhp ? '<i><u style="width:' + Math.max(0, Math.min(100, r.hp / r.mhp * 100)) + '%"></u></i>' : '');
     }
   }
+
+  // ----- shared enemies -----
+  // Where new enemies appear: around a random living player.
+  function coopSpawnCenter() {
+    if (!coopHostRun()) return player.pos;
+    const l = player.dead ? [] : [player.pos];
+    for (const id in coop.remotes) { const r = coop.remotes[id]; if (r.seen && r.hp > 0) l.push({ x: r.x, z: r.z }); }
+    return l.length ? l[Math.floor(Math.random() * l.length)] : player.pos;
+  }
+  // Who an enemy chases: the nearest living player who isn't in a menu (on the host; everyone else's enemies just chase them).
+  function enemyTarget(e) {
+    const me = { x: player.pos.x, z: player.pos.z, id: null, dead: player.dead };
+    if (!coopHostRun() || e.net) return me;
+    const ex = e.g.position.x, ez = e.g.position.z; let best = null, bd = 1e9, fallback = null;
+    const consider = (c, menu) => { if (c.dead) return; const d = Math.hypot(c.x - ex, c.z - ez); if (menu) { if (!fallback) fallback = c; return; } if (d < bd) { bd = d; best = c; } };
+    consider(me, paused);
+    for (const id in coop.remotes) { const r = coop.remotes[id]; if (r.seen) consider({ x: r.x, z: r.z, id, dead: !(r.hp > 0) }, r.fz); }
+    return best || fallback || me;
+  }
+  const ALL_SPECIES = () => Object.values(SPECIES).flat().concat(Object.values(GUARDIANS).flat(2));
+  const specById = id => id ? ALL_SPECIES().find(x => x && x.id === id) || null : null;
+  // what a guest needs to build its copy of an enemy (sent once per enemy)
+  function ghostStatic(e) {
+    const fl = (e.boss ? 1 : 0) | (e.elite ? 2 : 0) | (e.golden ? 4 : 0) | (e.alpha ? 8 : 0) | (e === guardian ? 16 : 0) | (e.summoner ? 32 : 0);
+    return [e.nid, fl, e.species ? e.species.id : '', e.type, +(e.baseScale || 1).toFixed(2), Math.round(e.maxHp), e.nameTxt || '', e.alpha ? ALPHA_PASSIVES.indexOf(e.alphaPassive) : -1];
+  }
+  function makeGhost(st, x, z) {
+    const [nid, fl, spid, type, sc, mhp, name, ap] = st;
+    const e = spawnEnemy(x, z, { boss: !!(fl & 1), elite: !!(fl & 2) && !(fl & 1), species: specById(spid), nid, net: true });
+    e.maxHp = e.hp = mhp; e.type = type; e.baseScale = sc; e.g.scale.setScalar(sc); e.nx = x; e.nz = z;
+    const tg = e.bar.querySelector('s'); if (tg) { tg.textContent = type; tg.style.background = TYPE_COLORS[type]; }
+    if (name) e.nameTxt = e.bar.querySelector('b').textContent = name;
+    if (fl & 4) { e.golden = true; e.pm.userData.base = [1.9, 1.6, 0.45]; e.pm.color.setRGB(1.9, 1.6, 0.45); }
+    if (fl & 8) { e.alpha = true; e.alphaName = name || 'Alpha'; e.alphaPassive = ALPHA_PASSIVES[ap] || ALPHA_PASSIVES[0]; e.pm.userData.base = [1.3, 1.15, 0.6]; e.mat.emissive.setHex(0); }
+    if (fl & 16) { e.guardian = true; guardian = e; removeAltar(); }
+    if (fl & 32) e.summoner = true;
+    if (fl & 1) { bossRef = e; bossSpawned = true; e.bar.style.display = 'none'; }
+    coop.ghosts.set(nid, e); return e;
+  }
+  function removeGhost(e) { e.dead = true; e.bar.remove(); scene.remove(e.g); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); coop.ghosts.delete(e.nid); }
+  // a guest applies the host's enemy list: move copies, add new ones, play kills, drop the ones that left
+  function coopSnap(m) {
+    if (!inGame || m.z !== zone) return;
+    if (m.nw) for (const st of m.nw) coop.statics.set(st[0], st);
+    if (m.k) for (const nid of m.k) { const e = coop.ghosts.get(nid); if (e && !e.dead) killEnemy(e); coop.statics.delete(nid); }
+    const seen = new Set();
+    for (const [nid, x, z, hp, sc] of m.en) {
+      seen.add(nid);
+      let e = coop.ghosts.get(nid);
+      if (!e || e.dead) { const st = coop.statics.get(nid); if (!st) { coop.out.nd.push(nid); continue; } e = makeGhost(st, x, z); }
+      const dx = x - (e.nx != null ? e.nx : x), dz = z - (e.nz != null ? e.nz : z);
+      if (Math.abs(dx) + Math.abs(dz) > 0.05) { e.faceX = dx; e.faceZ = dz; }
+      e.netMove = Math.abs(dx) + Math.abs(dz) > 0.1; e.nx = x; e.nz = z;
+      e.hp = e.predT > 0 ? Math.min(e.hp, hp) : hp;
+      const state = ['chase', 'windup', 'stagger', 'phase'][sc >> 2] || 'chase';
+      if (e.state === 'windup' && state !== 'windup') e.strikeT = 0.35;
+      e.state = state; e.kind = sc & 2 ? 'red' : 'yellow'; e.t = sc & 1 ? 0 : T.strikeCue + 0.5;
+    }
+    for (const [nid, e] of coop.ghosts) if (!seen.has(nid)) removeGhost(e);
+    if (m.h) for (const h of m.h) if (h[0] === coop.id) netHit(h);
+  }
+  // a guest's copy of an enemy glides to where the host says it is and shows the same attack warnings
+  function ghostTick(e, dt) {
+    if (e.predT > 0) e.predT -= dt;
+    if (e.kbT > 0) e.kbT -= dt;
+    else if (e.nx != null) { const k = Math.min(1, dt * 10); e.g.position.x += (e.nx - e.g.position.x) * k; e.g.position.z += (e.nz - e.g.position.z) * k; }
+    if (HG) e.g.position.y = groundY(e.g.position.x, e.g.position.z);
+    if (e.state === 'windup') {
+      const now = e.t <= T.strikeCue, blink = Math.floor(performance.now() / 200) % 2 === 0;
+      e.mat.emissive.setHex(now || blink ? (e.kind === 'yellow' ? (now ? 0xffd200 : 0x6a5200) : (now ? 0xff2020 : 0x6a0000)) : 0);
+      e.g.scale.setScalar((e.baseScale || 1) * (now ? 1.12 : 1));
+    } else { e.g.scale.setScalar(e.baseScale || 1); e.mat.emissive.setHex(e.state === 'stagger' ? 0x333366 : e.flash > 0 ? 0x555555 : 0); }
+  }
+  // the host says an enemy struck at this player: dodge, jump, parry and block are checked here, on the player's own screen
+  function netHit(h) {
+    const e = coop.ghosts.get(h[1]); if (!e || e.dead || player.dead) return;
+    e.dmg = h[2]; e.kind = h[3] ? 'red' : 'yellow'; e.strikeT = 0.35;
+    enemyStrike(e);
+  }
+  // the host applies what guests did to its enemies
+  function coopFromGuest(m) {
+    const find = nid => enemies.find(e => e.nid === +nid && !e.dead && !e.net);
+    if (m.dm) for (const k in m.dm) { const e = find(k); if (e) { e.hp -= m.dm[k]; e.flash = 0.12; e.hitT = 0.2; if (hasSt(e, 'sleep')) e.st.sleep = 0; if (e.hp <= 0) killEnemy(e); } }
+    if (m.st) for (const [nid, k, dur, pw] of m.st) { const e = find(nid); if (e && STATUS[k]) applyStatus(e, k, dur, pw); }
+    if (m.sg) for (const nid of m.sg) { const e = find(nid); if (e) { e.state = 'stagger'; e.stagger = T.staggerTime; e.mat.emissive.setHex(0); e.g.scale.setScalar(e.baseScale || 1); } }
+    if (m.kb) for (const [nid, dx, dz] of m.kb) { const e = find(nid); if (e) { e.g.position.x += dx; e.g.position.z += dz; } }
+    if (m.nd) for (const nid of m.nd) coop.needStatic.add(nid);
+  }
+  // the host left mid-run and this player was promoted: their copies become the real enemies
+  function coopTakeOver() {
+    if (!coop.started) return;
+    for (const e of coop.ghosts.values()) {
+      e.net = false; e.state = 'chase'; e.t = 0.6; e.sentS = false; nidSeq = Math.max(nidSeq, e.nid);
+      if (e.guardian) e.onDeath = () => { popup('GUARDIAN DEFEATED!', '#f5d76e'); openPortal(); };
+      if (e.boss) { e.reach = 4.2; e.dmg = e.dmg || 22; e.windup = 1.3; e.speed = 2.0; e.onDeath = () => { popup('BOSS DEFEATED! Enter the portal to complete the map', '#f5d76e'); setTimeout(() => openPortal(true), 1200); }; }
+    }
+    coop.ghosts.clear(); coop.statics.clear();
+    if (altarPos && events.some(v => v.type === 'altar')) coopSend({ t: 'altar', x: altarPos[0], z: altarPos[1] });
+  }
   // lobby window
   $('ms-coop').onclick = () => { $('coopm').style.display = 'flex'; drawLobby(); };
   $('cpclose').onclick = () => $('coopm').style.display = 'none';
@@ -1241,7 +1399,7 @@
   $('cpgo').onclick = () => { const c = $('cpin').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) { $('cpmsg').textContent = 'Room codes are 4 letters.'; return; } coopConnect(c); };
   $('cpin').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('cpgo').onclick(); }; $('cpin').onkeyup = e => e.stopPropagation();
   $('cpleave').onclick = () => { coopLeave(); drawLobby(); };
-  $('cpstart').onclick = () => { if (!coop.host) return; const m = { t: 'start', map: mapIdx, mode: runMode, diff }; coopSend(m); coopStart(m); };
+  $('cpstart').onclick = () => { if (!coop.host || (runMode !== 'normal' && runMode !== 'endless')) return; const m = { t: 'start', map: mapIdx, mode: runMode, diff }; coopSend(m); coopStart(m); };
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
@@ -1256,7 +1414,8 @@
     if (ev.type === 'forge') return openForge(ev);
     if (ev.type === 'extract') return extract();
     if (ev.type === 'capture') return captureAlpha(ev);
-    if (ev.type === 'altar') return wakeGuardian();
+    if (ev.type === 'altar') { if (coopGuest()) { coopSend({ t: 'req', a: 'altar' }); return popup('The guardian is waking...', '#ff9b40'); } return wakeGuardian(); }
+    if (ev.type === 'portal' && coopGuest()) { coopSend({ t: 'req', a: 'portal' }); return popup('Taking everyone through the portal...', '#b06cff'); }
     if (ev.type === 'portal') { if (ev.final) { scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1); portalOpen = false; return winRun(); } return nextZone(); }
     if (ev.type === 'shrine') {
       const cost = Math.ceil(player.hp * 0.25);
@@ -1669,7 +1828,7 @@
     }
   }
   const useForced = k => { const v = nocVar(k); delete noc.forced[k]; return v; };
-  function knockAround(r, power, center) { const c = center || player.pos; for (const e of enemies) { if (e.dead) continue; const k = e.g.position.clone().sub(c); k.y = 0; const d = k.length(); if (d < r) e.g.position.addScaledVector(k.normalize(), e.boss ? power * 0.2 : power); } }
+  function knockAround(r, power, center) { const c = center || player.pos; for (const e of enemies) { if (e.dead) continue; const k = e.g.position.clone().sub(c); k.y = 0; const d = k.length(); if (d < r) { const p = e.boss ? power * 0.2 : power; k.normalize(); e.g.position.addScaledVector(k, p); if (e.net) { e.kbT = 0.4; coop.out.kb.push([e.nid, +(k.x * p).toFixed(2), +(k.z * p).toFixed(2)]); } } } }
   SKILL_SETS['Noctia'] = {
     passive: { id: 'chuunibyo', name: 'Chuunibyo + Imagination', desc: 'Chuunibyo: lots of her moves have a second version while My Eye! is active. Imagination: every 5 minutes, a 1-25% chance that move 1, 2 or 3 comes off cooldown, with a 50/50 chance its next cast uses its second version.' },
     skill1: { id: 'umbrellaescape', name: 'Umbrella Escape', key: 'Q', stat: 'A', max: 8, desc: 'Jump high and glide down on your umbrella, dealing area damage where you land. With My Eye!: Fully Spring Loaded Umbrella Slam, a huge area slam.',
@@ -1899,6 +2058,7 @@
 
   $('restart').onclick = () => location.reload();
   function winRun() {
+    if (coopHostRun()) coopSend({ t: 'win' });
     setTimeout(() => {
       paused = true; document.exitPointerLock();
       if (mapIdx >= meta.mapsUnlocked && mapIdx < MAPS.length - 1) { meta.mapsUnlocked = mapIdx + 1; writeMeta(); }
@@ -2442,13 +2602,13 @@
     return [0, 0];
   }
   function placeAltar() {
-    const [x, z] = openSpot(16); altarPos = [x, z];
+    const [x, z] = coopGuest() && coop.altarAt ? coop.altarAt : openSpot(16); altarPos = [x, z];
     const ev = makeEvent('altar', x, z, null);
     ev.label.innerHTML = 'Guardian altar<br><small>Level up and open chests first</small>';
+    if (coopHostRun()) coopSend({ t: 'altar', x, z });
   }
   function wakeGuardian() {
-    const altar = events.find(e => e.type === 'altar');
-    if (altar) { altar.state = 'done'; scene.remove(altar.grp); altar.label.remove(); events.splice(events.indexOf(altar), 1); }
+    removeAltar();
     const [ax, az] = altarPos || openSpot(10);
     if (!zoneGuardian) pickZoneGuardian();
     guardian = spawnEnemy(ax, az + 2, { elite: true, species: zoneGuardian, onDeath: () => { popup('GUARDIAN DEFEATED!', '#f5d76e'); openPortal(); } });
@@ -2472,11 +2632,13 @@
     if (kind === 'totem') { e.speed = 0.6; e.dmg = Math.round(T.enemyDmg * 1.8); e.nameTxt = e.bar.querySelector('b').textContent = 'Totem'; popup('A Totem appeared!', '#ff9b40'); }
     else { e.summoner = true; e.speed = 1.4; e.nameTxt = e.bar.querySelector('b').textContent = 'Summoner'; popup('A Summoner appeared!', '#ff9b40'); }
   }
-  function openPortal(final) {
+  function removeAltar() { const altar = events.find(e => e.type === 'altar'); if (altar) { altar.state = 'done'; scene.remove(altar.grp); altar.label.remove(); events.splice(events.indexOf(altar), 1); } }
+  function openPortal(final, at) {
     portalOpen = true;
     // the portal spawns in where the guardian's altar stood (the shrine's opens in the middle of the arena)
-    let [x, z] = final || !altarPos ? openSpot(6) : altarPos;
-    if (final && !blockedAt(0, 0)) { x = 0; z = 0; }
+    let [x, z] = at || (final || !altarPos ? openSpot(6) : altarPos);
+    if (!at && final && !blockedAt(0, 0)) { x = 0; z = 0; }
+    if (coopHostRun()) coopSend({ t: 'portal', final: !!final, x, z });
     const ev = makeEvent('portal', x, z, null);
     ev.grow = 0; ev.state = 'spawning'; ev.grp.scale.setScalar(0.01);
     ev.ring.scale.setScalar(1.4); ev.beam.scale.set(2.2, 1, 2.2);
@@ -2493,9 +2655,11 @@
     for (const ev of events.slice()) { scene.remove(ev.grp); ev.label.remove(); }
     events.length = 0; activeEvent = null; $('objective').style.display = 'none';
     for (const sh of shards.slice()) scene.remove(sh); shards.length = 0;
+    coop.ghosts.clear(); coop.statics.clear();
   }
   function nextZone() {
     if (zone >= MAP.zones.length - 1) return;
+    if (coopHostRun()) coopSend({ t: 'zone', z: zone + 1 });
     paused = true;
     const f = $('fade'); f.style.opacity = 1;
     setTimeout(() => {
@@ -2619,6 +2783,7 @@
     }
   }
   function spawnAlpha() {
+    if (coopGuest()) return; // the host's Alpha is shared; everyone gets a capture when it dies
     const a = Math.random() * Math.PI * 2;
     const e = spawnEnemy(player.pos.x + Math.cos(a) * 14, player.pos.z + Math.sin(a) * 14, { elite: true });
     if (!e) return;
@@ -2851,7 +3016,7 @@
   function loop() {
     const rdt = Math.min(clock.getDelta(), 0.05); if (slowT > 0) slowT -= rdt; const dt = rdt * (slowT > 0 ? 0.3 : 1);
     if (freezeT > 0) freezeT -= dt;
-    else if (!paused) { if (!player.dead) runSystems(dt); update(dt); }
+    else if (!paused || (coop.started && inGame)) { coopFrozen = paused; if (!player.dead || coopHostRun()) runSystems(dt); update(dt); coopFrozen = false; }
     else if (!inGame) { // main menu: slowly circle the world behind the menu
       camYaw += dt * 0.06; playerMesh.visible = false; shadow.visible = false;
       const px = player.pos.x, pz = player.pos.z, py = groundY(px, pz);
@@ -2859,6 +3024,7 @@
       for (const m of swayMats) { m.uniforms.time.value = clock.elapsedTime; }
       updateWalkers(dt);
     }
+    if (inGame) coopTick(rdt);
     if (inGame && !playerMesh.visible) { playerMesh.visible = true; shadow.visible = true; }
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
