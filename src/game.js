@@ -1570,7 +1570,7 @@
       el.querySelector('em').style.height = (cdFrac * 100) + '%';
       const inner = sk.ult ? el.querySelector('div') : el.querySelector('.hexi');
       const txt = sk.ult ? '<b>' + sk.key + '</b><span>' + (lv ? (player.ult >= 100 ? 'Ready' : Math.floor(player.ult) + '%') : 'Locked') + '</span>'
-        : S.absorbed[sk.id] ? '<b>' + sk.key + ' ' + sk.name + '</b><span>Fused</span>' : '<b>' + sk.key + ' ' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b><span>' + (lv ? 'Lv ' + lv + '/' + sk.max + (skillCd[k] > 0 ? ' · ' + Math.ceil(skillCd[k]) : '') : 'Locked') + '</span>';
+        : '<kbd>' + sk.key + '</kbd><b>' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b>' + (S.absorbed[sk.id] ? '<span>Fused</span>' : !lv ? '<span>Locked</span>' : skillCd[k] > 0 && sk.cd(lv) > 0.5 ? '<strong>' + Math.ceil(skillCd[k]) + '</strong>' : '<span>Lv ' + lv + '/' + sk.max + '</span>');
       if (inner.innerHTML !== txt) inner.innerHTML = txt;
     }
     const dEm = $('dodgecd').querySelector('em');
