@@ -389,6 +389,15 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 @keyframes ucimg{0%{transform:skewY(6deg) scale(.8)}25%{transform:skewY(6deg) scale(1.08)}100%{transform:skewY(6deg) scale(1)}}
 @keyframes ucflash{0%,15%{opacity:0}20%{opacity:.85}45%{opacity:0}100%{opacity:0}}
 @keyframes ucdim{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
+
+#coopm{z-index:31}#cpbox{width:min(460px,92vw);background:linear-gradient(180deg,#221d48,#16132e);border:2px solid #2fd6ff;border-radius:18px;padding:18px 20px;font-family:'Trebuchet MS',sans-serif;color:#fff;box-shadow:0 0 30px rgba(47,214,255,.3);display:flex;flex-direction:column;gap:8px}
+#cpbox h2{margin:0}#cpbox p{margin:4px 0;color:#cfc8ff;font-size:14px}#cpbox code{font-size:28px;letter-spacing:6px;color:#ffd23f}
+.cpb{border:0;border-radius:12px;padding:11px;font:bold 16px 'Trebuchet MS',sans-serif;color:#fff;background:#2f2a5a;cursor:pointer;width:100%}.cpb.pri{background:linear-gradient(100deg,#b03cff,#2fd6ff)}.cpb.sec{background:#3a2a4a}
+.cprow{display:flex;gap:8px;margin-top:6px}.cprow input{flex:1;padding:10px;border-radius:10px;border:1.5px solid #4a42a0;background:#0f0c26;color:#fff;font:bold 18px 'Trebuchet MS',sans-serif;letter-spacing:4px;text-transform:uppercase}.cprow .cpb{width:auto;padding:10px 18px}
+.cpp{display:flex;align-items:center;gap:10px;background:#1c1838;border-radius:10px;padding:6px 10px;margin:4px 0}.cpp img{width:40px;height:40px;border-radius:50%;image-rendering:pixelated;object-fit:cover;background:#2b2650}.cpp b{flex:1}.cpp small{color:#a9a2d6}
+#cpmsg{color:#ffb3c7!important}.cpnote{font-size:12px!important}
+.cptag{position:fixed;transform:translate(-50%,-100%);pointer-events:none;font:bold 13px 'Trebuchet MS',sans-serif;color:#9fe8ff;text-shadow:0 1px 2px #000,0 0 3px #000;text-align:center;z-index:3}
+.cptag i{display:block;width:56px;height:5px;background:#000;margin:2px auto 0;border:1px solid #333}.cptag u{display:block;height:100%;background:#3fd46a}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -454,6 +463,13 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
  <div id="htoast"></div>
 </div>
 <div id="ultcut"></div>
+<div id="coopm" class="ovl"><div id="cpbox"><h2>Play with friends</h2>
+ <div id="cpjoin"><p>Host a room and share its code, or join a friend's room. Up to 4 players.</p><button id="cphost" class="cpb pri">Host a room</button>
+  <div class="cprow"><input id="cpin" maxlength="4" placeholder="Room code"><button id="cpgo" class="cpb">Join</button></div></div>
+ <div id="cproom" style="display:none"><p>Room code (share it): <code id="cpcode"></code></p><div id="cplist"></div>
+  <p class="cpnote">The host picks the map, mode and difficulty on the Choose map screen, then starts. Everyone plays together on the same map.</p>
+  <button id="cpstart" class="cpb pri">Start</button><p id="cpwait">Waiting for the host to start...</p><button id="cpleave" class="cpb sec">Leave room</button></div>
+ <p id="cpmsg"></p><button id="cpclose" class="cpb sec">Close</button></div></div>
 <div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button><button data-b="clans">Clans</button><button data-b="myclan">My clan</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
 <div id="forge" class="ovl"><div id="forgebox"></div></div>
 <div id="csel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Characters</span><small id="cs-count"></small></div>
@@ -468,7 +484,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
   <div id="ms-guard"><small>GUARDIANS &middot; every run, one at random per zone</small><div id="ms-zones"></div></div></div>
  <div id="ms-prep"><div class="mp-h">Prepare run <span id="ms-pmap"></span></div><div class="mp-l">MODE</div>
   <div id="ms-modes"><button data-m="normal" class="on">Classic<small>Zones, guardians and shrine</small></button><button data-m="endless">Survival<small>Endless: hordes and milestones</small></button><button data-m="tower">Tower<small>Climb floors, stack curses</small></button><button data-m="expedition">Expedition<small>Loot, survive the red night, extract</small></button></div>
-  <div class="mp-l">DIFFICULTY</div><div id="ms-diffs"></div><button id="ms-start" class="bigbtn">Start! <kbd>Enter</kbd></button></div></div>
+  <div class="mp-l">DIFFICULTY</div><div id="ms-diffs"></div><button id="ms-coop" class="csfb" style="margin:0 20px">&#128101; Play with friends (co-op)</button><button id="ms-start" class="bigbtn">Start! <kbd>Enter</kbd></button></div></div>
 <div id="menu"><button id="mback" class="sl pbt">&#8249; Back</button><h1>NEXVERSE</h1><div id="menutitle" style="color:#b9a98c">Choose your character</div><div id="fighters"></div>
 <div id="skinrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#b9a98c"></div><div style="color:#b9a98c;margin-top:10px">Map</div><div id="maps" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Difficulty</div><div id="diffs" style="display:flex;gap:8px"></div><div style="color:#b9a98c;margin-top:6px">Choose a mode</div>
 <div><button class="modebtn" data-mode="normal">Normal<small>3 zones: survive until the portal opens, then beat the boss</small></button><button class="modebtn" data-mode="tower" style="display:none">Tower</button><button class="modebtn" data-mode="expedition" style="display:none">Expedition</button><button class="modebtn" data-mode="endless">Endless<small>No end. How long can you last?</small></button></div><button id="labbtn" class="modebtn" style="background:#2a1f15">Lab<small>Spend Shards on permanent upgrades</small></button><button id="devunlock" style="display:none">dev: unlock all Characters</button></div>

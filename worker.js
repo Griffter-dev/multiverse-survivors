@@ -158,9 +158,54 @@ async function api(req, env, path) {
   }
   return fail('Not found.', 404);
 }
+
+// ---- Co-op rooms: one Durable Object per 4-letter room code, up to 4 players, the first player is the host ----
+// Messages are JSON. hello {name, char} -> welcome {id, host, players}; s {...} = a player's state, relayed to the others;
+// lobby/start/game messages from the host are relayed to everyone else. When the host leaves, the next player becomes host.
+const ROOM_MAX = 4;
+function roomInfo(socks) { return socks.map(w => w.deserializeAttachment()).filter(Boolean).map(a => ({ id: a.id, name: a.name, char: a.char, host: a.host })); }
+function roomSend(w, obj) { try { w.send(JSON.stringify(obj)); } catch (e) {} }
+function roomMessage(socks, ws, raw) {
+  let m; try { m = JSON.parse(raw); } catch (e) { return; }
+  const me = ws.deserializeAttachment(); if (!me) return;
+  if (m.t === 'hello') {
+    me.name = String(m.name || 'Player').slice(0, 20); me.char = String(m.char || '').slice(0, 24); ws.serializeAttachment(me);
+    roomSend(ws, { t: 'welcome', id: me.id, host: me.host, players: roomInfo(socks) });
+    for (const w of socks) if (w !== ws) roomSend(w, { t: 'join', p: { id: me.id, name: me.name, char: me.char, host: me.host } });
+    return;
+  }
+  if (m.t === 'char') { me.char = String(m.char || '').slice(0, 24); ws.serializeAttachment(me); }
+  if ((m.t === 'start' || m.t === 'lobby') && !me.host) return; // only the host starts the run or changes the map
+  m.id = me.id; const out = JSON.stringify(m);
+  for (const w of socks) if (w !== ws) { try { w.send(out); } catch (e) {} }
+}
+function roomLeave(rest, ws) {
+  const me = ws.deserializeAttachment(); if (!me) return;
+  for (const w of rest) roomSend(w, { t: 'leave', id: me.id });
+  if (me.host && rest.length) { const a = rest[0].deserializeAttachment(); a.host = true; rest[0].serializeAttachment(a); for (const w of rest) roomSend(w, { t: 'host', id: a.id }); }
+}
+export class Room {
+  constructor(state) { this.state = state; }
+  async fetch(req) {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a websocket', { status: 426 });
+    const socks = this.state.getWebSockets();
+    if (socks.length >= ROOM_MAX) return new Response('Room is full', { status: 403 });
+    const pair = new WebSocketPair(), client = pair[0], server = pair[1];
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ id: randHex(4), name: 'Player', char: '', host: !socks.some(w => (w.deserializeAttachment() || {}).host) });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  webSocketMessage(ws, msg) { roomMessage(this.state.getWebSockets(), ws, typeof msg === 'string' ? msg : new TextDecoder().decode(msg)); }
+  webSocketClose(ws) { roomLeave(this.state.getWebSockets().filter(w => w !== ws), ws); }
+  webSocketError(ws) { roomLeave(this.state.getWebSockets().filter(w => w !== ws), ws); }
+  static message(socks, ws, raw) { return roomMessage(socks, ws, raw); } // used by the local test server
+  static leave(rest, ws) { return roomLeave(rest, ws); }
+}
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const rm = url.pathname.match(/^\/api\/room\/([A-Z]{4})$/);
+    if (rm) { if (!env.ROOMS) return fail('Co-op is not set up on the server yet.', 503); return env.ROOMS.get(env.ROOMS.idFromName(rm[1])).fetch(req); }
     if (url.pathname.startsWith('/api/')) {
       try { return await api(req, env, url.pathname); } catch (e) { return fail('Server error.', 500); }
     }

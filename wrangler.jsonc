@@ -1,9 +1,12 @@
 {
-  // Cloudflare: serve this folder as the game website, and run worker.js for the account API (/api/...).
+  // Cloudflare: serve this folder as the game website, and run worker.js for accounts, leaderboards and co-op (/api/...).
   "name": "multiverse-survivors",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Account storage (Workers KV namespace "nexverse-saves")
-  "kv_namespaces": [{ "binding": "SAVES", "id": "aba2268a7afc4184b50b97d5dc95c7e5" }]
+  "kv_namespaces": [{ "binding": "SAVES", "id": "aba2268a7afc4184b50b97d5dc95c7e5" }],
+  // Co-op rooms: one Durable Object per room code (SQLite-backed, available on the free plan)
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }

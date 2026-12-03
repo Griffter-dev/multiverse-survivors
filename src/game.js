@@ -771,7 +771,7 @@
     if (player.cleverT > 0) { player.cleverT -= dt; if (player.cleverT <= 0) { player.stunT = player.cleverDur * 0.33; popup('Stunned...', '#bbb'); } }
     if (player.stunT > 0) player.stunT -= dt;
     for (const e of enemies) if (e.summoner && !e.dead) { e.sumT = (e.sumT || 4) - dt; if (e.sumT <= 0) { e.sumT = 4; for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28; if (!blockedAt(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2)) spawnEnemy(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2); } } }
-    nocTick(dt);
+    nocTick(dt); coopTick(dt);
     if (S.regen > 0 && !player.dead) player.hp = Math.min(player.maxHp, player.hp + S.regen * dt);
     zoneTime += dt;
     if (mode === 'tower') updateTower();
@@ -1155,6 +1155,93 @@
     slowT = 0.75; shake(0.4, 0.6);
     clearTimeout(ultCutIn.t); ultCutIn.t = setTimeout(() => el.classList.remove('on'), 1400);
   }
+
+  // ---------- Co-op (milestone 1: rooms + seeing each other) ----------
+  // Host a room (4-letter code) or join one; the host picks the map, mode and difficulty and starts. Everyone sends
+  // their position and animation ~10 times a second; other players are drawn as their characters with name tags.
+  // (Shared enemies, damage and loot come in the next co-op milestone.)
+  const coop = { ws: null, code: '', id: '', host: false, players: {}, remotes: {}, sendT: 0, started: false };
+  const guestNo = 100 + Math.floor(Math.random() * 900);
+  const coopName = () => (window.NX_ACCOUNT && NX_ACCOUNT.user()) || 'Guest ' + guestNo;
+  function coopUrl(code) { const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'; return proto + '//' + location.host + '/api/room/' + code; }
+  function coopConnect(code) {
+    coopLeave(); coop.code = code; $('cpmsg').textContent = 'Connecting...';
+    let ws; try { ws = new WebSocket(coopUrl(code)); } catch (e) { $('cpmsg').textContent = 'Could not connect.'; return; }
+    coop.ws = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: coopName(), char: chosen }));
+    ws.onclose = () => { if (coop.ws === ws) { coop.ws = null; $('cpmsg').textContent = coop.started ? '' : 'Disconnected (the room may be full or the code wrong).'; for (const id in coop.remotes) dropRemote(id); drawLobby(); } };
+    ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } coopMsg(m); };
+  }
+  function coopLeave() { if (coop.ws) { const w = coop.ws; coop.ws = null; try { w.close(); } catch (e) {} } coop.players = {}; coop.host = false; coop.started = false; for (const id in coop.remotes) dropRemote(id); }
+  function coopSend(o) { if (coop.ws && coop.ws.readyState === 1) coop.ws.send(JSON.stringify(o)); }
+  function coopMsg(m) {
+    if (m.t === 'welcome') { coop.id = m.id; coop.host = m.host; coop.players = {}; for (const p of m.players) coop.players[p.id] = p; $('cpmsg').textContent = ''; }
+    else if (m.t === 'join') { coop.players[m.p.id] = m.p; toast(m.p.name + ' joined the room'); if (coop.host) coopSend({ t: 'lobby', map: mapIdx, mode: runMode, diff }); }
+    else if (m.t === 'leave') { const p = coop.players[m.id]; delete coop.players[m.id]; dropRemote(m.id); if (p) toast(p.name + ' left'); }
+    else if (m.t === 'host') { for (const id in coop.players) coop.players[id].host = id === m.id; if (m.id === coop.id) { coop.host = true; toast('You are now the host'); } }
+    else if (m.t === 'char') { if (coop.players[m.id]) coop.players[m.id].char = m.char; dropRemote(m.id); }
+    else if (m.t === 'lobby') { if (!coop.started) { if (m.map <= meta.mapsUnlocked) previewMap(m.map); runMode = m.mode; diff = m.diff; drawMsel(); } }
+    else if (m.t === 'start') { coopStart(m); }
+    else if (m.t === 's') { if (coop.started) updateRemote(m); }
+    drawLobby();
+  }
+  function drawLobby() {
+    const list = Object.values(coop.players);
+    $('cproom').style.display = coop.ws ? '' : 'none'; $('cpjoin').style.display = coop.ws ? 'none' : '';
+    if (!coop.ws) return;
+    $('cpcode').textContent = coop.code;
+    $('cplist').innerHTML = list.map(p => '<div class="cpp"><img src="' + charPortrait(p.char || 'Krillion') + '"><b>' + esc(p.name) + (p.id === coop.id ? ' (you)' : '') + '</b><small>' + esc(p.char) + (p.host ? ' · Host' : '') + '</small></div>').join('');
+    $('cpstart').style.display = coop.host ? '' : 'none'; $('cpwait').style.display = coop.host ? 'none' : '';
+    $('cpstart').textContent = 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival', tower: 'Tower', expedition: 'Expedition' }[runMode] || runMode);
+  }
+  function coopStart(m) {
+    coop.started = true; $('coopm').style.display = 'none';
+    if (typeof m.map === 'number') { mapIdx = m.map; MAP = MAPS[m.map]; } runMode = m.mode || runMode; if (typeof m.diff === 'number') diff = m.diff;
+    hideScreens(); document.querySelector('.modebtn[data-mode=' + runMode + ']').onclick();
+    toast('Co-op run started with ' + Object.keys(coop.players).length + ' players');
+  }
+  // remote players
+  function makeRemote(id) {
+    const p = coop.players[id]; if (!p) return null;
+    const set = spritesOf(p.char || 'Krillion'), def = FIGHTER_DEFS[p.char] || PLACEHOLDER_DEF, texs = {};
+    for (const [k, src] of Object.entries(set)) { const t = loader.load(src); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; texs[k] = t; }
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); scene.add(mesh);
+    const tag = document.createElement('div'); tag.className = 'cptag'; tag.textContent = p.name; document.body.appendChild(tag);
+    return coop.remotes[id] = { mesh, mat, texs, def, tag, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, anim: 'idle', animT: 0, flip: false, seen: false };
+  }
+  function dropRemote(id) { const r = coop.remotes[id]; if (!r) return; scene.remove(r.mesh); r.tag.remove(); delete coop.remotes[id]; }
+  function updateRemote(m) {
+    const r = coop.remotes[m.id] || makeRemote(m.id); if (!r) return;
+    r.tx = m.x; r.ty = m.y || 0; r.tz = m.z; if (!r.seen) { r.x = m.x; r.z = m.z; r.seen = true; }
+    if (m.a !== r.anim) { r.anim = ANIM[m.a] ? m.a : 'idle'; r.animT = 0; } r.flip = !!m.f; r.hp = m.hp; r.mhp = m.mhp;
+  }
+  function coopTick(dt) {
+    if (!coop.started) return;
+    coop.sendT -= dt;
+    if (coop.sendT <= 0 && inGame) { coop.sendT = 0.1; coopSend({ t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), a: player.anim, f: player.flip ? 1 : 0, hp: Math.round(player.hp), mhp: player.maxHp }); }
+    for (const id in coop.remotes) {
+      const r = coop.remotes[id]; const k = Math.min(1, dt * 12);
+      r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k; r.y += (r.ty - r.y) * k;
+      const a = ANIM[r.anim] || ANIM.idle, t = r.texs[r.anim] || r.texs.idle; if (!t) continue;
+      r.animT += dt; let f = Math.floor(r.animT * a.fps); f = a.loop ? f % a.n : Math.min(f, a.n - 1);
+      if (r.mat.map !== t) { r.mat.map = t; r.mat.needsUpdate = true; }
+      t.repeat.set((r.flip ? -1 : 1) / a.n, 1); t.offset.set(r.flip ? (f + 1) / a.n : f / a.n, 0);
+      const gy = groundY(r.x, r.z), w = r.def.cell[0] * PX, h = r.def.cell[1] * PX;
+      r.mesh.scale.set(w, h, 1); r.mesh.position.set(r.x, gy + h / 2 + r.y, r.z); r.mesh.rotation.set(0, camYaw, 0);
+      const v = new THREE.Vector3(r.x, gy + h + 0.4, r.z); v.project(camera);
+      r.tag.style.display = v.z < 1 ? '' : 'none'; r.tag.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; r.tag.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+      r.tag.innerHTML = esc(coop.players[id] ? coop.players[id].name : '') + (r.mhp ? '<i><u style="width:' + Math.max(0, Math.min(100, r.hp / r.mhp * 100)) + '%"></u></i>' : '');
+    }
+  }
+  // lobby window
+  $('ms-coop').onclick = () => { $('coopm').style.display = 'flex'; drawLobby(); };
+  $('cpclose').onclick = () => $('coopm').style.display = 'none';
+  $('cphost').onclick = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; coopConnect(c); };
+  $('cpgo').onclick = () => { const c = $('cpin').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) { $('cpmsg').textContent = 'Room codes are 4 letters.'; return; } coopConnect(c); };
+  $('cpin').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('cpgo').onclick(); }; $('cpin').onkeyup = e => e.stopPropagation();
+  $('cpleave').onclick = () => { coopLeave(); drawLobby(); };
+  $('cpstart').onclick = () => { if (!coop.host) return; const m = { t: 'start', map: mapIdx, mode: runMode, diff }; coopSend(m); coopStart(m); };
   function startEvent(ev) {
     const def = EVENT_TYPES[ev.type];
     if (ev.type === 'chest') {
