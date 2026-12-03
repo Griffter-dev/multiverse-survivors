@@ -1237,13 +1237,14 @@
   function drawLobby() {
     const list = Object.values(coop.players);
     $('cproom').style.display = coop.ws ? '' : 'none'; $('cpjoin').style.display = coop.ws ? 'none' : '';
+    // co-op is Classic (normal) and Survival (endless) only: Tower and Expedition are solo modes
+    document.body.classList.toggle('incoop', !!coop.ws);
+    if (coop.ws && runMode !== 'normal' && runMode !== 'endless') { runMode = 'normal'; drawMsel(); }
     if (!coop.ws) return;
     $('cpcode').textContent = coop.code;
     $('cplist').innerHTML = list.map(p => '<div class="cpp"><img src="' + charPortrait(p.char || 'Krillion') + '"><b>' + esc(p.name) + (p.id === coop.id ? ' (you)' : '') + '</b><small>' + esc(p.char) + (p.host ? ' · Host' : '') + '</small></div>').join('');
     $('cpstart').style.display = coop.host ? '' : 'none'; $('cpwait').style.display = coop.host ? 'none' : '';
-    const okMode = runMode === 'normal' || runMode === 'endless';
-    $('cpstart').disabled = !okMode;
-    $('cpstart').textContent = okMode ? 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival' }[runMode]) : 'Co-op works in Classic and Survival for now: pick one';
+    $('cpstart').textContent = 'Start: ' + MAP.name + ' · ' + ({ normal: 'Classic', endless: 'Survival' }[runMode] || 'Classic');
   }
   function coopStart(m) {
     coop.started = true; coop.over = false; $('coopm').style.display = 'none';

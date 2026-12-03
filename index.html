@@ -401,6 +401,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 #downed{display:none;position:fixed;left:50%;bottom:calc(16 * var(--vh, 1vh));transform:translateX(-50%);z-index:20;background:rgba(40,8,16,.88);border:2px solid #ff5e5e;border-radius:14px;padding:10px 22px;text-align:center;font-family:'Trebuchet MS',sans-serif;color:#fff;min-width:300px;cursor:pointer}
 #downed b{display:block;font-size:22px;color:#ff5e5e;letter-spacing:2px}#downed span{display:block;font-size:14px;margin:4px 0;color:#ffd6dc}#downed i{display:block;height:8px;background:#000;border-radius:4px;overflow:hidden;margin:6px 0}#downed u{display:block;height:100%;width:0;background:#ffd23f}#downed small{color:#bfb6e8}
 .cptag.down{color:#ff8a9a}.cptag em{display:block;font-style:normal;font-size:11px;color:#ffd23f}
+body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=expedition]{display:none}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -471,7 +472,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
  <div id="cpjoin"><p>Host a room and share its code, or join a friend's room. Up to 4 players.</p><button id="cphost" class="cpb pri">Host a room</button>
   <div class="cprow"><input id="cpin" maxlength="4" placeholder="Room code"><button id="cpgo" class="cpb">Join</button></div></div>
  <div id="cproom" style="display:none"><p>Room code (share it): <code id="cpcode"></code></p><div id="cplist"></div>
-  <p class="cpnote">The host picks the map, mode and difficulty on the Choose map screen, then starts. Everyone plays together on the same map.</p>
+  <p class="cpnote">Co-op is Classic or Survival. The host picks the map, mode and difficulty on the Choose map screen, then starts. Everyone plays together on the same map.</p>
   <button id="cpstart" class="cpb pri">Start</button><p id="cpwait">Waiting for the host to start...</p><button id="cpleave" class="cpb sec">Leave room</button></div>
  <p id="cpmsg"></p><button id="cpclose" class="cpb sec">Close</button></div></div>
 <div id="lbm" class="ovl"><div id="lbbox"><h2>Leaderboards</h2><div id="lbtabs"><button data-b="tower" class="on">Tower</button><button data-b="exped">Expedition</button><button data-b="clear_desert">Desert clear</button><button data-b="clear_ocean">Ocean clear</button><button data-b="clear_city">City clear</button><button data-b="clans">Clans</button><button data-b="myclan">My clan</button></div><div id="lbnote"></div><div id="lblist"></div><button id="lbclose">Close</button></div></div>
