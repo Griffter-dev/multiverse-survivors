@@ -1,4 +1,7 @@
 // NeXverse — Milestone 5 (part 1): menu, Normal/Endless modes, Boss boss. Milestone 4: combat, waves, XP, upgrades, clash, map events and Character quests.
+  // iPhones/iPads have no pointer lock: calling it threw an error and froze the game paused (level-up, chests, pause).
+  if (!document.exitPointerLock) document.exitPointerLock = () => {};
+  if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.requestPointerLock) HTMLElement.prototype.requestPointerLock = function () {};
 (function () {
   // ---------- Settings (tune here) ----------
   const KEYS = {
@@ -327,6 +330,9 @@
       + [['ult', 'KeyR', 'Ult'], ['act', 'KeyF', 'Use'], ['rift', 'KeyC', 'Rift'], ['slide', 'ShiftLeft', 'Slide'], ['dodge', 'KeyL', 'Dodge'], ['jump', 'Space', 'Jump']]
         .map(([id, code, t]) => '<button id="tb-' + id + '" data-code="' + code + '">' + t + '</button>').join('') + '</div>';
     document.body.appendChild(ui);
+    // the drag area sits under every HUD element and screen (only the 3D view is below it), so cards and menus stay tappable
+    const zone = ui.querySelector('#tzone'); document.body.insertBefore(zone, document.body.firstChild);
+    setInterval(() => document.body.classList.toggle('gpaused', !!paused || !inGame), 150);
     const pad = $('tpad'), knob = pad.querySelector('i'); let stickId = null, sx = 0, sy = 0, camId = null, cx = 0, cy = 0;
     const R = 55;
     $('tzone').addEventListener('touchstart', e => {
