@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <title>NeXverse – Free Browser Survivor Game</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* Phones: lay the page out at 1280 px and let the browser scale it down evenly, so every screen keeps its desktop proportions. */
+(function () { var m = document.querySelector('meta[name=viewport]'), h = Math.min(screen.width, screen.height);
+  if (h && h < 600 && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) { m.setAttribute('content', 'width=1280, user-scalable=no'); document.documentElement.classList.add('small');
+    document.addEventListener('DOMContentLoaded', function () { document.body.classList.add('small'); }); } })();</script>
+
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:monospace;color:#e8e2d6;user-select:none}
   canvas{display:block}
@@ -327,6 +332,24 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 #lbbox .cf{display:flex;flex-direction:column;gap:8px;background:#1c1838;border-radius:12px;padding:12px;margin-bottom:8px}#lbbox .cf input{padding:9px 10px;border-radius:9px;border:1.5px solid #4a42a0;background:#0f0c26;color:#fff;font:15px 'Trebuchet MS',sans-serif}
 #lbbox .cf button{border:0;border-radius:10px;padding:9px;background:linear-gradient(100deg,#b03cff,#2fd6ff);color:#fff;font:bold 15px 'Trebuchet MS',sans-serif;cursor:pointer}#lbbox .cf button.sec{background:#5a2a3a}#lbbox .cf h3{margin:0}#lbbox .cf code{font-size:20px;color:#ffd23f;letter-spacing:3px}
 .lbr .tg{color:#2fd6ff;margin-right:4px}
+
+/* ---------- Touch controls + small screens ---------- */
+#tctl{display:none}
+body.touch #tctl{display:block}body.touch.onmenu #tctl{display:none}
+#tzone{position:fixed;inset:0;z-index:5;touch-action:none}
+#tpad{position:fixed;left:6vw;bottom:8vh;width:140px;height:140px;border-radius:50%;background:rgba(20,16,50,.35);border:2px solid rgba(160,140,255,.45);z-index:6;pointer-events:none;opacity:.55}
+#tpad.on{opacity:1}#tpad i{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(200,180,255,.75);box-shadow:0 0 12px rgba(160,120,255,.6)}
+#tbtns{position:fixed;right:2vw;bottom:3vh;z-index:7;display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+#tbtns button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(200,180,255,.6);background:rgba(30,22,70,.55);color:#fff;font:bold 13px 'Trebuchet MS',sans-serif;touch-action:none}
+#tbtns button.on{background:rgba(160,100,255,.75)}#tb-ult{border-color:#ff9b40!important}#tb-jump{background:rgba(70,50,160,.7)!important}
+body.touch #tbtns{bottom:70px}
+#rotate{display:none}
+@media (orientation: portrait) and (pointer: coarse){#rotate{display:flex;position:fixed;inset:0;z-index:100;background:#0d0a22;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;font:bold 20px 'Trebuchet MS',sans-serif;text-align:center;padding:30px}#rotate i{font-style:normal;font-size:54px;animation:rot 2s ease-in-out infinite}}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+/* phones: the page is laid out 1280 px wide and scaled down evenly (see the script in <head>), so controls are drawn bigger */
+body.small #tpad{width:200px;height:200px;bottom:230px;left:300px}body.small #tpad i{left:65px;top:65px;width:70px;height:70px}
+body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body.small #tbtns button{width:92px;height:92px;font-size:18px}
+#cs-foot{gap:12px;align-items:center}.csfb{border:0;border-radius:14px;background:#2f2a52;color:#fff;font:bold 16px 'Trebuchet MS',sans-serif;padding:12px 18px;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 0 #15122c}.csfb .si{font-size:22px}.csfb:hover{background:#3a3470}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -341,6 +364,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
 <body class="onmenu">
 
 <div id="levelup"><h1 id="lutitle">LEVEL UP</h1><div id="cards"></div><div style="color:#b9a98c">Click a card or press 1, 2 or 3</div></div>
+<div id="rotate"><i>&#8635;</i>Turn your device sideways to play NeXverse</div>
 <div id="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
  <linearGradient id="gPur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b8ff"/><stop offset="1" stop-color="#8a4dff"/></linearGradient>
@@ -369,7 +393,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  <div id="hlogo"><span class="lg1">Ne</span><span class="lg2">X</span><span class="lg1">verse</span><i class="orb"></i></div>
  <div id="htop">
   <div class="hbar"><img id="havatar"><b id="huser">Guest</b><span class="hsep"></span><svg class="si ic"><use href="#i-gem"/></svg><b id="hshards">0</b><span class="hsep"></span><svg class="si ic"><use href="#i-coin"/></svg><b id="hgold">0</b></div>
-  <button class="hsq" id="hrank" title="Leaderboards"><svg class="si"><use href="#i-rank"/></svg></button><button class="hsq" id="hmail" title="Mail"><svg class="si "><use href="#i-mail"/></svg><em>3</em></button><button class="hsq" id="hcomm" title="Community"><svg class="si "><use href="#i-chat"/></svg></button>
+  <button class="hsq" id="hmail" title="Mail"><svg class="si "><use href="#i-mail"/></svg><em>3</em></button><button class="hsq" id="hcomm" title="Community"><svg class="si "><use href="#i-chat"/></svg></button>
  </div>
  <div id="hleft">
   <button id="hplay"><svg class="si pl"><use href="#i-play"/></svg>Play</button>
@@ -396,7 +420,7 @@ body.onmenu #hudtop,body.onmenu #top,body.onmenu #hudright,body.onmenu #hud,body
  <div id="cs-card"><div id="cs-head"><div id="cs-left"><div id="cs-sub"></div><h2 id="cs-name"></h2><div id="cs-tags"></div><div class="cs-evo-l" id="cs-evol">Grows during a run</div><div id="cs-evo"></div></div>
   <div id="cs-sprite"><div id="cs-ped"></div><div id="cs-char"></div></div><div id="cs-radar"><canvas id="cs-rc" width="300" height="250"></canvas></div></div>
   <div id="cs-tabs"><button data-t="sum" class="on">Summary</button><button data-t="moves">Moves</button><button data-t="stats">Stats</button><button data-t="skins">Wardrobe</button></div>
-  <div id="cs-body"></div><div id="cs-foot"><button id="cs-go" class="bigbtn">Choose! <kbd>Enter</kbd></button></div></div>
+  <div id="cs-body"></div><div id="cs-foot"><button id="hrank" class="csfb"><svg class="si"><use href="#i-rank"/></svg>Leaderboard</button><button id="cs-go" class="bigbtn">Choose! <kbd>Enter</kbd></button></div></div>
  <div id="cs-list"><div id="cs-filt"><button data-f="all" class="on">All</button><button data-f="own">Owned</button><button id="cs-rand">&#10227; Random</button></div><div id="cs-grid"></div><div id="cs-prog">PROGRESS<div><i></i></div><b></b></div><div id="cs-tip"></div></div></div>
 <div id="msel" class="scr"><button class="sback"><kbd>Esc</kbd> Back</button><div class="stitle"><span>Choose map</span></div><div id="ms-tabs"></div>
  <div id="ms-view"><div id="ms-region"><small>MAP</small><h2 id="ms-name"></h2><div id="ms-tags"></div></div>

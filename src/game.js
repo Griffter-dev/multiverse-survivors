@@ -303,6 +303,7 @@
   addEventListener('keydown', e => { keyDown(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
   addEventListener('keyup', e => down.delete(e.code));
   renderer.domElement.addEventListener('mousedown', e => {
+    if (TOUCH) return;
     if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); return; }
     keyDown('Mouse' + e.button);
   });
@@ -313,6 +314,50 @@
     camYaw -= e.movementX * 0.0035;
     camPitch = Math.min(1.1, Math.max(0.1, camPitch + e.movementY * 0.0025));
   });
+
+  // ---------- Touch controls (phones and tablets) ----------
+  // Left thumb: movement stick. Right side: drag to turn the camera. Buttons: jump, dodge, slide, use, ult, rift.
+  // Move hexagons can be tapped to cast by hand. No pointer lock on touch screens.
+  const TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
+  const touchMove = { x: 0, y: 0 };
+  function setupTouch() {
+    document.body.classList.add('touch');
+    const ui = document.createElement('div'); ui.id = 'tctl';
+    ui.innerHTML = '<div id="tzone"></div><div id="tpad"><i></i></div><div id="tbtns">'
+      + [['ult', 'KeyR', 'Ult'], ['act', 'KeyF', 'Use'], ['rift', 'KeyC', 'Rift'], ['slide', 'ShiftLeft', 'Slide'], ['dodge', 'KeyL', 'Dodge'], ['jump', 'Space', 'Jump']]
+        .map(([id, code, t]) => '<button id="tb-' + id + '" data-code="' + code + '">' + t + '</button>').join('') + '</div>';
+    document.body.appendChild(ui);
+    const pad = $('tpad'), knob = pad.querySelector('i'); let stickId = null, sx = 0, sy = 0, camId = null, cx = 0, cy = 0;
+    const R = 55;
+    $('tzone').addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) {
+        if (t.clientX < innerWidth * 0.45 && stickId === null) { stickId = t.identifier; sx = t.clientX; sy = t.clientY; pad.style.left = (sx - 70) + 'px'; pad.style.top = (sy - 70) + 'px'; pad.classList.add('on'); }
+        else if (camId === null) { camId = t.identifier; cx = t.clientX; cy = t.clientY; }
+      }
+      e.preventDefault();
+    }, { passive: false });
+    $('tzone').addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickId) { let dx = t.clientX - sx, dy = t.clientY - sy; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+          touchMove.x = dx / R; touchMove.y = dy / R; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
+        else if (t.identifier === camId) { camYaw -= (t.clientX - cx) * 0.006; camPitch = Math.min(1.1, Math.max(0.1, camPitch + (t.clientY - cy) * 0.004)); cx = t.clientX; cy = t.clientY; }
+      }
+      e.preventDefault();
+    }, { passive: false });
+    const end = e => { for (const t of e.changedTouches) {
+      if (t.identifier === stickId) { stickId = null; touchMove.x = touchMove.y = 0; knob.style.transform = ''; pad.classList.remove('on'); }
+      if (t.identifier === camId) camId = null; } };
+    $('tzone').addEventListener('touchend', end); $('tzone').addEventListener('touchcancel', end);
+    ui.querySelectorAll('#tbtns button').forEach(b => {
+      b.addEventListener('touchstart', e => { keyDown(b.dataset.code); b.classList.add('on'); e.preventDefault(); e.stopPropagation(); }, { passive: false });
+      const up = e => { down.delete(b.dataset.code); b.classList.remove('on'); e.preventDefault(); };
+      b.addEventListener('touchend', up); b.addEventListener('touchcancel', up);
+    });
+    // tap a move hexagon to cast it by hand
+    for (const k of ['skill1', 'skill2', 'skill4', 'skill5', 'skill3']) { const el = $(k + 'hud'); if (!el) continue;
+      el.addEventListener('touchstart', e => { keyDown(KEYS[k][0]); setTimeout(() => down.delete(KEYS[k][0]), 120); e.preventDefault(); }, { passive: false }); }
+  }
+  if (TOUCH) setTimeout(setupTouch, 0); // after the rest of setup ($ and the HUD) exists
   const SETTINGS = (() => { const d = { theme: 'brass', autoAim: true, auto: { basic: true, skill1: true, skill2: true, skill4: true, skill5: true, skill3: false } };
     try { const v = JSON.parse(localStorage.getItem('multiverseSurvivorsSettings')); if (v && v.auto) Object.assign(d.auto, v.auto); if (v && v.theme) d.theme = v.theme; if (v && v.autoAim === false) d.autoAim = false; } catch (e) {} return d; })();
   const saveSettings = () => { try { localStorage.setItem('multiverseSurvivorsSettings', JSON.stringify(SETTINGS)); } catch (e) {} };
@@ -473,6 +518,7 @@
       const input = new THREE.Vector3();
       if (held('up')) input.add(camFwd); if (held('down')) input.sub(camFwd);
       if (held('right')) input.add(camRight); if (held('left')) input.sub(camRight);
+      if (touchMove.x || touchMove.y) { input.addScaledVector(camFwd, -touchMove.y); input.addScaledVector(camRight, touchMove.x); }
       if (input.lengthSq() > 0) input.normalize();
       if (player.stunT > 0 || aim) input.set(0, 0, 0); // stunned after Too Clever, or rooted while aiming the ultimate
 
@@ -2583,7 +2629,7 @@
     pauseOpen ? closePause() : openPause();
   });
   // Esc while the mouse is captured only releases it, so treat losing the mouse as a pause.
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && inGame && !paused) openPause(); });
+  document.addEventListener('pointerlockchange', () => { if (!TOUCH && !document.pointerLockElement && inGame && !paused) openPause(); });
   $('pa-continue').onclick = closePause;
   $('pa-restart').onclick = () => { sessionStorage.setItem('multiverseQuickStart', JSON.stringify({ fighter, mode, diff, mapIdx })); location.reload(); };
   $('pa-menu').onclick = () => location.reload();
