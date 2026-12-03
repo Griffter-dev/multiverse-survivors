@@ -1975,7 +1975,8 @@
       const ico = typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[sk.id] ? '<img class="mi" src="' + SKILL_ICONS[sk.id] + '">' : '';
       const txt = sk.ult ? ico + '<b>' + sk.key + '</b><span>' + (lv ? (player.ult >= 100 ? 'Ready' : Math.floor(player.ult) + '%') : 'Locked') + '</span>'
         : ico + '<kbd>' + sk.key + '</kbd><b>' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b>' + (S.absorbed[sk.id] ? '<span>Fused</span>' : !lv ? '<span>Locked</span>' : skillCd[k] > 0 && sk.cd(lv) > 0.5 ? '<strong>' + Math.ceil(skillCd[k]) + '</strong>' : '<span>Lv ' + lv + '/' + sk.max + '</span>');
-      if (inner.innerHTML !== txt) inner.innerHTML = txt;
+      const shown = !sk.ult && !lv && !S.absorbed[sk.id] ? '' : txt; // empty slot until you learn the move
+      if (inner.innerHTML !== shown) inner.innerHTML = shown;
     }
     const dEm = $('dodgecd').querySelector('em');
     dEm.style.height = (player.dodgeCd > 0 ? Math.min(1, player.dodgeCd / T.dodgeCooldown) * 100 : 0) + '%';
