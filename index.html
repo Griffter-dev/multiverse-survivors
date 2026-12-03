@@ -363,6 +363,15 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 .mv.off .hexi kbd{opacity:.45}
 #moves{gap:4px}
 #dead,#win{z-index:26}
+
+/* skill icons */
+.mv .hexi .mi{position:absolute;left:50%;top:50%;width:62px;height:62px;transform:translate(-50%,-50%);opacity:.95;pointer-events:none;z-index:0}
+.mv .hexi{position:relative}.mv .hexi>*:not(.mi){position:relative;z-index:1;text-shadow:0 1px 2px #000,0 0 3px #000}
+.mv .hexi:has(.mi) b{display:none}.mv .hexi:has(.mi){justify-content:space-between;padding:6px 14px 7px}
+.mv.off .hexi .mi{filter:grayscale(1) brightness(.5)}
+#skill3hud .mi{position:absolute;inset:8%;width:84%;height:84%;opacity:.9;pointer-events:none}#skill3hud{position:relative}#skill3hud div{position:relative}#skill3hud div>*:not(.mi){position:relative;z-index:1;text-shadow:0 1px 2px #000}
+.card .ci{width:64px;height:64px;display:block;margin:2px auto 6px}
+.csi{float:right;width:46px;height:46px;margin:-2px -2px 4px 8px}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -516,6 +525,7 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 <script src="src/noctia_sprites.js"></script>
 <script src="src/enemy_art.js"></script>
 <script src="src/guardian_art.js"></script>
+<script src="src/skill_icons.js"></script>
 <script src="src/placeholder_sprites.js"></script>
 <script src="src/terrain_assets.js"></script>
 <script src="src/account.js"></script>

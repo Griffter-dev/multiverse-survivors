@@ -1575,8 +1575,9 @@
       el.classList.toggle('ready', !!(sk.ult && lv && player.ult >= 100));
       el.querySelector('em').style.height = (cdFrac * 100) + '%';
       const inner = sk.ult ? el.querySelector('div') : el.querySelector('.hexi');
-      const txt = sk.ult ? '<b>' + sk.key + '</b><span>' + (lv ? (player.ult >= 100 ? 'Ready' : Math.floor(player.ult) + '%') : 'Locked') + '</span>'
-        : '<kbd>' + sk.key + '</kbd><b>' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b>' + (S.absorbed[sk.id] ? '<span>Fused</span>' : !lv ? '<span>Locked</span>' : skillCd[k] > 0 && sk.cd(lv) > 0.5 ? '<strong>' + Math.ceil(skillCd[k]) + '</strong>' : '<span>Lv ' + lv + '/' + sk.max + '</span>');
+      const ico = typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[sk.id] ? '<img class="mi" src="' + SKILL_ICONS[sk.id] + '">' : '';
+      const txt = sk.ult ? ico + '<b>' + sk.key + '</b><span>' + (lv ? (player.ult >= 100 ? 'Ready' : Math.floor(player.ult) + '%') : 'Locked') + '</span>'
+        : ico + '<kbd>' + sk.key + '</kbd><b>' + (S.fused[sk.id] ? S.fused[sk.id].name : sk.name) + '</b>' + (S.absorbed[sk.id] ? '<span>Fused</span>' : !lv ? '<span>Locked</span>' : skillCd[k] > 0 && sk.cd(lv) > 0.5 ? '<strong>' + Math.ceil(skillCd[k]) + '</strong>' : '<span>Lv ' + lv + '/' + sk.max + '</span>');
       if (inner.innerHTML !== txt) inner.innerHTML = txt;
     }
     const dEm = $('dodgecd').querySelector('em');
@@ -1699,7 +1700,8 @@
     pool.forEach((u, i) => {
       const lv = (S.lv[u.id] || 0) + 1;
       const c = document.createElement('div'); c.className = 'card' + (u.fighter ? ' fighter' : '');
-      c.innerHTML = '<small>' + (i + 1) + '</small><h3>' + u.name + '</h3><p>' + (lv > 1 && u.descUp ? u.descUp : u.desc) + '</p><em>Level ' + lv + ' / ' + (u.max || 5) + '</em>';
+      const cico = typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[u.id.replace(/^fuse_/, '')] ? '<img class="ci" src="' + SKILL_ICONS[u.id.replace(/^fuse_/, '')] + '">' : '';
+      c.innerHTML = '<small>' + (i + 1) + '</small>' + cico + '<h3>' + u.name + '</h3><p>' + (lv > 1 && u.descUp ? u.descUp : u.desc) + '</p><em>Level ' + lv + ' / ' + (u.max || 5) + '</em>';
       c.onclick = () => pick(u);
       box.appendChild(c);
     });
@@ -1855,7 +1857,7 @@
         + '<div class="cs-box"><small>Ultimate (R key)</small><h4>' + (sk.skill3 ? sk.skill3.name : '-') + '</h4><p>' + (sk.skill3 ? sk.skill3.desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) : '') + '</p></div>'
         + '<div class="cs-box cs-wide"><small>Starting move (auto-casts)</small><h4>' + (sk.skill0 ? sk.skill0.name : '-') + '</h4><p>' + (sk.skill0 ? sk.skill0.desc : '') + '</p></div>';
     } else if (csTab === 'moves') {
-      body.innerHTML = MOVE_KEYS.filter(k => sk[k]).map(k => '<div class="cs-box"><small>' + (sk[k].ult ? 'Ultimate' : 'Move') + ' &middot; ' + sk[k].key + ' &middot; max Lv ' + sk[k].max + '</small><h4>' + sk[k].name + '</h4><p>' + sk[k].desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) + '</p></div>').join('');
+      body.innerHTML = MOVE_KEYS.filter(k => sk[k]).map(k => '<div class="cs-box">' + (typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[sk[k].id] ? '<img class="csi" src="' + SKILL_ICONS[sk[k].id] + '">' : '') + '<small>' + (sk[k].ult ? 'Ultimate' : 'Move') + ' &middot; ' + sk[k].key + ' &middot; max Lv ' + sk[k].max + '</small><h4>' + sk[k].name + '</h4><p>' + sk[k].desc.replace(/^ULTIMATE: (.)/, (a, c) => c.toUpperCase()) + '</p></div>').join('');
     } else if (csTab === 'stats') {
       const tot = STAT_NAMES.reduce((a, [k]) => a + st[k], 0);
       body.innerHTML = '<div class="cs-box cs-wide">' + STAT_NAMES.map(([k, l]) => '<div class="cs-stat"><span>' + l + '</span><b>' + st[k] + '</b><div><i style="width:' + Math.min(100, st[k] / 1.5) + '%;background:' + (st[k] >= 85 ? '#7bff8a' : st[k] >= 65 ? '#ffd23f' : '#ff8a5c') + '"></i></div></div>').join('')
