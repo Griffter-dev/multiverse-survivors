@@ -240,26 +240,25 @@
       SP('Dune Jackal', 'Normal', [1.25, 1.05, 0.75]), SP('Burrow Hare', 'Normal', [1.2, 1.15, 0.95]), SP('Shell Tortoise', 'Normal', [1.0, 1.0, 0.75]),
       SP('Bronze Sentry', 'Metal', [0.85, 1.1, 0.8]), SP('Gear Scorpion', 'Metal', [1.3, 1.05, 0.55]), SP('Copper Drone Beetle', 'Metal', [1.3, 0.85, 0.6]),
       SP('Tomb Shade', 'Shadow', [0.65, 0.55, 0.95]), SP('Crypt Rat', 'Shadow', [0.6, 0.6, 0.7]), SP('Eclipse Bat', 'Shadow', [0.75, 0.6, 1.0])],
-    ocean: [SP('Reef Crab', 'Water', [0.6, 0.9, 1.5]), SP('Bubble Newt', 'Water', [0.7, 1.1, 1.4]), SP('Tide Eel', 'Water', [0.5, 0.8, 1.3]),
-      SP('Kelp Lurker', 'Nature', [0.7, 1.3, 0.7]), SP('Moss Turtle', 'Nature', [0.85, 1.2, 0.65]), SP('Coconut Crab', 'Nature', [1.15, 0.95, 0.6]),
-      SP('Frost Jelly', 'Ice', [0.85, 1.25, 1.5]), SP('Snow Gull', 'Ice', [1.3, 1.35, 1.45]), SP('Glacier Seal', 'Ice', [0.9, 1.1, 1.3]),
-      SP('Storm Ray', 'Storm', [1.3, 1.25, 0.5]), SP('Spark Puffer', 'Storm', [1.45, 1.35, 0.6]), SP('Thunder Gull', 'Storm', [1.1, 1.1, 0.7])],
-    city: [SP('Static Stray', 'Normal', [1.0, 1.0, 1.0]), SP('Alley Pigeon', 'Normal', [0.9, 0.9, 1.05]), SP('Trash Raccoon', 'Normal', [0.8, 0.8, 0.85]),
-      SP('Scrap Hound', 'Metal', [1.05, 0.9, 0.75]), SP('Rebar Spider', 'Metal', [0.8, 0.8, 0.9]), SP('Drone Wasp', 'Metal', [1.1, 1.1, 0.7]),
-      SP('Neon Wraith', 'Shadow', [0.85, 0.5, 1.2]), SP('Shadow Cat', 'Shadow', [0.5, 0.5, 0.65]), SP('Subway Ghoul', 'Shadow', [0.7, 0.75, 0.9]),
-      SP('Signal Moth', 'Mind', [1.4, 0.75, 1.15]), SP('Billboard Eye', 'Mind', [1.3, 0.6, 1.0]), SP('Echo Owl', 'Mind', [1.1, 0.85, 1.3])],
+    ocean: [SP('Bubble Jelly', 'Water', [1, 1, 1]), SP('Pistol Crab', 'Water', [1, 1, 1]), SP('Ink Squidling', 'Water', [1, 1, 1]), SP('Tide Slug', 'Water', [1, 1, 1]),
+      SP('Kelp Eel', 'Nature', [1, 1, 1]), SP('Coral Beetle', 'Nature', [1, 1, 1]), SP('Urchin Roller', 'Nature', [1, 1, 1]), SP('Barnacle Golem', 'Nature', [1, 1, 1]),
+      SP('Frost Seal Pup', 'Ice', [1, 1, 1]), SP('Hermit Knight', 'Ice', [1, 1, 1]), SP('Lantern Angler', 'Storm', [1, 1, 1]), SP('Puffer Sprite', 'Storm', [1, 1, 1])],
+    city: [SP('Cone Imp', 'Normal', [1, 1, 1]), SP('Sewer Croc', 'Normal', [1, 1, 1]), SP('Trash Ghoul', 'Normal', [1, 1, 1]),
+      SP('Scrap Drone', 'Metal', [1, 1, 1]), SP('Rust Rat', 'Metal', [1, 1, 1]), SP('Wire Spider', 'Metal', [1, 1, 1]), SP('Security Bot', 'Metal', [1, 1, 1]), SP('Pipe Golem', 'Metal', [1, 1, 1]),
+      SP('Shadow Cat', 'Shadow', [1, 1, 1]), SP('Vending Mimic', 'Shadow', [1, 1, 1]), SP('Neon Wisp', 'Mind', [1, 1, 1]), SP('Graffiti Sprite', 'Mind', [1, 1, 1])],
   };
   // One guardian is picked at random for each zone, every run.
   const GUARDIANS = {
     desert: [[SP('Pyre Scarab Queen', 'Fire', [1.6, 0.6, 0.4]), SP('Sandfang', 'Normal', [1.3, 1.1, 0.8]), SP('Kiln Drake', 'Fire', [1.5, 0.75, 0.5])],
       [SP('Brass Salamander', 'Metal', [1.35, 1.0, 0.55]), SP('Forge Golem', 'Fire', [1.4, 0.8, 0.6]), SP('Sun Vulture', 'Fire', [1.5, 1.2, 0.6])],
       [SP('Gear Scorpion King', 'Metal', [1.3, 1.1, 0.6]), SP('Pharaoh Shade', 'Shadow', [0.8, 0.65, 1.1]), SP('Obsidian Sphinx', 'Shadow', [0.55, 0.5, 0.75])]],
-    ocean: [[SP('Coral Titan', 'Water', [1.2, 0.8, 1.2]), SP('Mangrove Warden', 'Nature', [0.75, 1.3, 0.7]), SP('Riptide Shark', 'Water', [0.6, 0.85, 1.4])],
-      [SP('Iceberg Walrus', 'Ice', [0.9, 1.2, 1.45]), SP('Abyss Angler', 'Water', [0.5, 0.65, 1.2]), SP('Pearl Clam Knight', 'Water', [1.3, 1.25, 1.35])],
-      [SP('Squall Manta', 'Storm', [1.25, 1.2, 0.55]), SP('Thunderhead Crab', 'Storm', [1.4, 1.3, 0.6]), SP('Maelstrom Eel', 'Water', [0.55, 0.75, 1.35])]],
-    city: [[SP('Alpha Stray', 'Normal', [1.1, 1.0, 0.9]), SP('Dumpster King', 'Normal', [0.85, 0.9, 0.75]), SP('Gutter Shade', 'Shadow', [0.6, 0.55, 0.8])],
-      [SP('Wrecking Hound', 'Metal', [1.1, 0.85, 0.65]), SP('Crane Spider', 'Metal', [1.2, 1.1, 0.6]), SP('Platform Phantom', 'Shadow', [0.65, 0.7, 1.0])],
-      [SP('Neon Reaper', 'Shadow', [0.9, 0.5, 1.3]), SP('Broadcast Moth Queen', 'Mind', [1.4, 0.7, 1.2]), SP('Blackout Owl', 'Mind', [0.8, 0.6, 1.1])]],
+    ocean: [[SP('Giant Clam Titan', 'Water', [1, 1, 1]), SP('Hammerhead Brute', 'Water', [1, 1, 1]), SP('Coral Serpent', 'Nature', [1, 1, 1])],
+      [SP('Kraken Calf', 'Water', [1, 1, 1]), SP('Lobster General', 'Water', [1, 1, 1]), SP('Storm Manta', 'Storm', [1, 1, 1])],
+      [SP('Angler Queen', 'Water', [1, 1, 1]), SP('Ice Leviathan', 'Ice', [1, 1, 1]), SP('Sunken Hermit Colossus', 'Water', [0.75, 0.8, 1.1])]], // art pending: placeholder
+    // city guardians: placeholders (tinted) until their art arrives
+    city: [[SP('Bulldozer Beast', 'Metal', [1.3, 1.1, 0.5]), SP('Billboard Phantom', 'Shadow', [0.7, 0.6, 1.1]), SP('Junkyard Hound Alpha', 'Normal', [1.0, 0.9, 0.75])],
+      [SP('Train-Car Centipede', 'Metal', [0.9, 0.95, 1.05]), SP('Transformer Titan', 'Metal', [1.3, 1.3, 0.6]), SP('Shadow Conductor', 'Shadow', [0.55, 0.5, 0.8])],
+      [SP('Radio-Tower Dragon', 'Metal', [1.2, 0.7, 0.6]), SP('Mirror-Glass Knight', 'Mind', [0.9, 1.2, 1.4]), SP('Crane-Arm Colossus', 'Metal', [1.3, 1.1, 0.55])]],
   };
   const speciesOf = (m, type) => { const l = (SPECIES[m.id] || SPECIES.desert).filter(x => x.type === type); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   let zoneGuardian = null, goldenT = 0, goldenDone = false;
@@ -2531,9 +2530,12 @@
     for (let k = 0; k < 16; k++) {
       const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 13, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       if (blockedAt(x, z)) continue;
-      const alpha = k === 0, t = etex.run.clone(); t.needsUpdate = true;
+      // the map's own enemies (their real art when it exists, else the tinted placeholder)
+      const list = (SPECIES[MAP.id] || []).concat(k === 0 ? [].concat(...(GUARDIANS[MAP.id] || [])) : []), spc = list.length ? list[Math.floor(Math.random() * list.length)] : null;
+      const st = spc && speciesTex(spc.id);
+      const alpha = k === 0, t = (st ? st.run : etex.run).clone(); t.needsUpdate = true;
       const pm = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
-      if (MAP.tint) pm.color.setRGB(MAP.tint[0], MAP.tint[1], MAP.tint[2]);
+      if (!st && spc) pm.color.setRGB(spc.tint[0], spc.tint[1], spc.tint[2]); else if (!st && MAP.tint) pm.color.setRGB(MAP.tint[0], MAP.tint[1], MAP.tint[2]);
       const s = alpha ? 1.6 : 1;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(256 * EPX * s, 128 * EPX * s), pm);
       scene.add(m);
