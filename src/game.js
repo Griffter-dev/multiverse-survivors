@@ -528,6 +528,7 @@
     realDie();
   }
   function realDie() {
+    runOver = true; clearRunSave();
     player.downed = false; $('downed').style.display = 'none';
     player.dead = true; setAnim('death'); document.exitPointerLock(); clearKrill();
     if (exped && exped.bag) { popup('Your bag was lost (' + exped.bag + ' Shards)', '#ff9b8a'); exped.bag = 0; drawBag(); }
@@ -2110,6 +2111,7 @@
 
   $('restart').onclick = () => location.reload();
   function winRun() {
+    runOver = true; clearRunSave();
     if (coopHostRun()) coopSend({ t: 'win' });
     setTimeout(() => {
       paused = true; document.exitPointerLock();
@@ -2846,15 +2848,18 @@
   function captureAlpha(ev) {
     if (supports.length >= S.supSlots) return popup('Support slots full (' + S.supSlots + ')', '#ff9b8a');
     ev.state = 'done'; scene.remove(ev.grp); ev.label.remove(); events.splice(events.indexOf(ev), 1);
+    makeSupport(ev.alphaName, ev.etype || 'Normal', ev.passive, true, ev.grp.position.x, ev.grp.position.z);
+  }
+  function makeSupport(name, type, passive, applyNow, x, z) {
     const pm = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
     pm.color.setRGB(1.2, 1.1, 0.7);
     const t = etex.idle.clone(); t.needsUpdate = true; pm.map = t;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(256 * EPX * 0.8, 128 * EPX * 0.8), pm); mesh.position.y = 128 * EPX * 0.4;
-    const g = new THREE.Group(); g.add(mesh); g.position.set(ev.grp.position.x, 0, ev.grp.position.z); scene.add(g);
+    const g = new THREE.Group(); g.add(mesh); g.position.set(x != null ? x : player.pos.x, 0, z != null ? z : player.pos.z); scene.add(g);
     const texs = {}; for (const k of ['idle', 'run']) { const tx = etex[k].clone(); tx.needsUpdate = true; texs[k] = tx; }
-    const sup = { name: ev.alphaName, type: ev.etype || 'Normal', passive: ev.passive, g, pm, texs, cd: 0, animT: 0, slot: supports.length };
-    ev.passive.fx(S.supPower); supports.push(sup);
-    popup(sup.name + ' joined you!', '#ffd23f'); renderSupports();
+    const sup = { name, type, passive, g, pm, texs, cd: 0, animT: 0, slot: supports.length };
+    if (applyNow) passive.fx(S.supPower); supports.push(sup);
+    if (applyNow) popup(sup.name + ' joined you!', '#ffd23f'); renderSupports();
   }
   function renderSupports() {
     let h = '';
@@ -2952,6 +2957,7 @@
   ];
   function applyLab() { for (const u of LAB) { const l = meta.lab[u.id] || 0; if (l) u.fx(l); } }
   function endRunRewards(won) {
+    runOver = true; clearRunSave();
     const earned = Math.round((runTime / 6 + kills / 8 + level * 3 + (won ? 150 : 0) + (bossRef && bossRef.dead ? 50 : 0)) * DIFFS[diff].shards);
     meta.totals.kills += kills; meta.totals.runs++; if (won) meta.totals.wins++;
     if (fighter === 'Krillion') { meta.krill = meta.krill || {}; meta.krill.kills = (meta.krill.kills || 0) + kills; if (won) meta.krill.wins = (meta.krill.wins || 0) + 1; if (zone >= 2) meta.krill.zone3 = 1; meta.krill.streak = Math.max(meta.krill.streak || 0, bestStreak); checkSkinGoals(); }
@@ -3034,7 +3040,7 @@
   document.addEventListener('pointerlockchange', () => { if (!TOUCH && !document.pointerLockElement && inGame && !paused) openPause(); });
   $('pa-continue').onclick = closePause;
   $('pa-restart').onclick = () => { sessionStorage.setItem('multiverseQuickStart', JSON.stringify({ fighter, mode, diff, mapIdx })); location.reload(); };
-  $('pa-menu').onclick = () => location.reload();
+  $('pa-menu').onclick = () => { runOver = true; clearRunSave(); location.reload(); }; // quitting ends the run
   $('pa-giveup').onclick = () => { closePause(); hurtPlayer(player.hp); };
   $('pausebtn').onclick = openPause;
   $('bagbtn').onclick = openBag;
@@ -3065,6 +3071,69 @@
   $('helpbtn').onclick = () => { const h = $('help'); h.style.display = h.style.display === 'none' ? 'block' : 'none'; };
   refreshQuest();
 
+
+  // ---------- Resume a solo run ----------
+  // A solo run is saved every few seconds and whenever the page is closed or hidden. If the page reloads, the browser
+  // closes or the connection drops, the home screen offers to pick the run back up (this browser only, solo runs only).
+  const RUN_KEY = 'nexverseRun';
+  let runOver = false, runSaveT = 5;
+  function runSnapshot() {
+    const Sx = {}; for (const k in S) if (k !== 'fused' && typeof S[k] !== 'function') Sx[k] = S[k];
+    const fused = {}; for (const id in S.fused) { const f = S.fused[id]; fused[id] = { partner: f.partner && f.partner.id, name: f.name, kind: f.kind }; }
+    return { v: 1, at: Date.now(), fighter, mapIdx, diff, mode, zone, runTime, zoneTime, kills, level, xp, coins, chestsOpened, riftShards,
+      hp: player.hp, maxHp: player.maxHp, ult: player.ult, pos: [player.pos.x, player.pos.z], S: Sx, fused, held: Object.assign({}, held_),
+      sup: supports.map(sp => [sp.name, sp.type, ALPHA_PASSIVES.indexOf(sp.passive)]),
+      gW: !!(guardian && !guardian.dead), pO: portalOpen, pF: events.some(e => e.type === 'portal' && e.final), boss: !!(bossRef && !bossRef.dead), bS: bossSpawned,
+      gD: goldenDone, fE: firstEliteDropped, tm: [alphaT, supplyT, merchantT], fz: forgeZone, ac: autocorrectUsed,
+      lu: $('levelup').style.display === 'flex', en: enemies.filter(e => !e.elite && !e.boss && !e.dead).length,
+      tower: tower && { floor: tower.floor, hp: tower.hp, spd: tower.spd, taken: tower.taken, heal: tower.heal, elites: tower.elites, cap: tower.cap, shards: tower.shards, curses: tower.curses.slice() },
+      exped: exped && { bag: exped.bag } };
+  }
+  function saveRun() { if (!inGame || coop.started || runOver || player.dead) return; try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnapshot())); } catch (e) {} }
+  function clearRunSave() { try { localStorage.removeItem(RUN_KEY); } catch (e) {} }
+  function loadRunSave() { try { const r = JSON.parse(localStorage.getItem(RUN_KEY)); return r && r.v === 1 && r.fighter && MAPS[r.mapIdx] ? r : null; } catch (e) { return null; } }
+  addEventListener('pagehide', saveRun);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+  function resumeRun(r) {
+    $('resumem').style.display = 'none';
+    chosen = r.fighter; mapIdx = r.mapIdx; MAP = MAPS[mapIdx]; diff = r.diff; runMode = r.mode;
+    hideScreens(); document.querySelector('.modebtn[data-mode=' + r.mode + ']').onclick();
+    if (r.mode === 'normal' && r.zone > 0) { clearZoneObjects(); zone = Math.min(r.zone, MAP.zones.length - 1); applyZone(); if (!inShrine()) { placeEvents(); placeAltar(); } }
+    // stats, moves, items, companions
+    Object.assign(S, r.S); S.fused = {};
+    for (const id in r.fused) { const f = r.fused[id]; const partner = MOVE_KEYS.map(k => SKILLS[k]).find(sk => sk && sk.id === f.partner); if (partner) S.fused[id] = { partner, name: f.name, kind: f.kind }; }
+    for (const k in held_) delete held_[k]; Object.assign(held_, r.held);
+    for (const [nm, tp, pi] of r.sup || []) makeSupport(nm, tp, ALPHA_PASSIVES[pi] || ALPHA_PASSIVES[0], false);
+    runTime = r.runTime; zoneTime = r.zoneTime; kills = r.kills; level = r.level; xp = r.xp; coins = r.coins; chestsOpened = r.chestsOpened; riftShards = r.riftShards;
+    player.maxHp = r.maxHp; player.hp = Math.max(1, Math.min(r.maxHp, r.hp)); player.ult = r.ult || 0; player.iframeT = 2.5;
+    firstEliteDropped = r.fE; [alphaT, supplyT, merchantT] = r.tm; forgeZone = r.fz; autocorrectUsed = r.ac;
+    // where the map was at
+    if (r.mode === 'normal') {
+      goldenDone = r.gD;
+      if (r.gW) wakeGuardian();
+      else if (r.pO) { removeAltar(); bossSpawned = true; openPortal(r.pF); }
+      else if (r.boss) { bossSpawned = false; zoneTime = BOSS_TIME; }
+      else bossSpawned = r.bS;
+    }
+    if (r.tower) { Object.assign(tower, r.tower); towerFloor(); }
+    else { player.pos.x = r.pos[0]; player.pos.z = r.pos[1]; }
+    if (r.exped) { exped.bag = r.exped.bag; drawBag(); }
+    if (!r.tower) for (let i = 0; i < Math.min(r.en || 0, 40); i++) spawnAroundPlayer(); // no free screen-clear by reloading
+    setupHud(); renderItems(); renderSupports(); drawRiftChip();
+    popup('RUN RESUMED', '#9fe8ff');
+    if (r.lu) setTimeout(() => showLevelUp(), 400); // the level-up you hadn't picked yet
+  }
+  function offerResume() {
+    const r = loadRunSave(); if (!r || inGame) return;
+    const modeName = { normal: 'Classic', endless: 'Survival', tower: 'Tower', expedition: 'Expedition' }[r.mode] || r.mode;
+    const where = r.mode === 'normal' ? 'Zone ' + (r.zone + 1) + ' of ' + MAPS[r.mapIdx].zones.length : r.mode === 'tower' && r.tower ? 'Floor ' + r.tower.floor : '';
+    $('rsinfo').innerHTML = '<img src="' + charPortrait(r.fighter) + '"><div><b>' + esc(r.fighter) + '</b><span>' + esc(MAPS[r.mapIdx].name) + ' · ' + modeName + (where ? ' · ' + where : '') + '</span><span>Level ' + r.level + ' · ' + fmtTime(r.runTime) + ' · ' + r.kills + ' kills</span></div>';
+    $('resumem').style.display = 'flex';
+  }
+  $('rsgo').onclick = () => { const r = loadRunSave(); if (r) resumeRun(r); else $('resumem').style.display = 'none'; };
+  $('rsquit').onclick = () => { clearRunSave(); $('resumem').style.display = 'none'; };
+  setTimeout(() => { try { offerResume(); } catch (e) { console.error('Resume failed', e); } }, 50);
+
   function loop() {
     const rdt = Math.min(clock.getDelta(), 0.05); if (slowT > 0) slowT -= rdt; const dt = rdt * (slowT > 0 ? 0.3 : 1);
     if (freezeT > 0) freezeT -= dt;
@@ -3077,6 +3146,7 @@
       updateWalkers(dt);
     }
     if (inGame) coopTick(rdt);
+    if (inGame && !paused) { runSaveT -= rdt; if (runSaveT <= 0) { runSaveT = 5; saveRun(); } }
     if (inGame && !playerMesh.visible) { playerMesh.visible = true; shadow.visible = true; }
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
