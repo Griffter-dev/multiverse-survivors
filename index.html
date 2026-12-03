@@ -404,6 +404,14 @@ body.small #tbtns{grid-template-columns:repeat(3,92px);gap:12px;bottom:90px}body
 body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=expedition]{display:none}
 #resumem{z-index:32}#rsbox{width:min(440px,92vw);background:linear-gradient(180deg,#221d48,#16132e);border:2px solid #ffd23f;border-radius:18px;padding:18px 20px;font-family:'Trebuchet MS',sans-serif;color:#fff;display:flex;flex-direction:column;gap:9px;box-shadow:0 0 30px rgba(255,210,63,.25)}
 #rsbox h2{margin:0}#rsbox p{margin:0;color:#cfc8ff;font-size:14px}#rsinfo{display:flex;gap:12px;align-items:center;background:#1c1838;border-radius:12px;padding:10px}#rsinfo img{width:58px;height:58px;border-radius:50%;object-fit:cover;image-rendering:pixelated;background:#2b2650}#rsinfo b{display:block;font-size:18px}#rsinfo span{display:block;font-size:13px;color:#bfb6e8}
+#lustats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font:13px 'Trebuchet MS',sans-serif;color:#cfc8ff}#lustats span{background:#1c1838;border:1px solid #3a3470;border-radius:8px;padding:3px 9px}#lustats b{color:#fff}
+.card{border-color:var(--rc,#5a4a6a)!important;box-shadow:0 0 14px color-mix(in srgb,var(--rc,#5a4a6a) 45%,transparent)}
+.card .rar{display:block;font-style:normal;font:bold 11px 'Trebuchet MS',sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--rc,#aaa);text-align:center}
+.card .ti{width:64px;height:64px;margin:2px auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:bold 18px 'Trebuchet MS',sans-serif;color:#fff;background:radial-gradient(circle at 35% 30%,var(--sc),#1a1530 75%);border:2px solid var(--sc)}
+.card p .sub{display:block;margin-top:6px;color:#a9a2d6;font-size:12px}.card p b{color:#ffd23f;font-size:13px}
+#cards.banishing .card{border-style:dashed!important;filter:saturate(.6)}#cards.banishing .card:hover{border-color:#ff5e5e!important;background:#3a1620}
+#luacts{display:flex;gap:10px}#luacts button{border:0;border-radius:10px;padding:9px 18px;font:bold 15px 'Trebuchet MS',sans-serif;color:#fff;background:#2f2a5a;cursor:pointer}#luacts button b{color:#ffd23f;margin-left:4px}
+#luacts button:disabled{opacity:.4;cursor:default}#lu-bn{background:#5a2a3a!important}
 </style>
 <meta name="description" content="Pick a hero from across the multiverse, battle swarms through three zones, fuse moves and take down the shrine boss. Free to play in your browser, no download.">
 <meta property="og:title" content="NeXverse – Free Browser Survivor Game">
@@ -417,7 +425,7 @@ body.incoop #ms-modes button[data-m=tower],body.incoop #ms-modes button[data-m=e
 </head>
 <body class="onmenu">
 
-<div id="levelup"><h1 id="lutitle">LEVEL UP</h1><div id="cards"></div><div style="color:#b9a98c">Click a card or press 1, 2 or 3</div></div>
+<div id="levelup"><h1 id="lutitle">LEVEL UP</h1><div id="lustats"></div><div id="cards"></div><div id="luacts"><button id="lu-rr">Refresh</button><button id="lu-sk">Skip</button><button id="lu-bn">Banish</button></div><div id="luhint" style="color:#b9a98c">Click a card or press 1, 2 or 3</div></div>
 <div id="rotate"><i>&#8635;</i>Turn your device sideways to play NeXverse</div>
 <div id="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

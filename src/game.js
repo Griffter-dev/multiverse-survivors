@@ -487,10 +487,10 @@
       ring.rotation.x = -Math.PI / 2; ring.position.set(e.g.position.x, 0.1, e.g.position.z); scene.add(ring);
       let t = 0; const grow = () => { t += 0.05; ring.scale.setScalar(1 + t * 30); ring.material.opacity = 1 - t * 3; if (t < 0.33) requestAnimationFrame(grow); else scene.remove(ring); }; grow();
       const d = Math.hypot(player.pos.x - e.g.position.x, player.pos.z - e.g.position.z);
-      if (d < 6 + (e.net ? 1.5 : 0) && !player.dead) { if (player.iframeT > 0) { if (!coopFrozen) popup('DODGED', '#9fd3ff'); } else hurtPlayer(e.dmg); }
+      if (d < 6 + (e.net ? 1.5 : 0) && !player.dead) { if (player.iframeT > 0) { if (!coopFrozen) popup('DODGED', '#9fd3ff'); } else { strikeMul = defMul('spd'); hurtPlayer(e.dmg); } }
       return;
     }
-    strikeMul = !e.net && hasSt(e, 'weaken') ? 0.7 : 1;
+    strikeMul = (!e.net && hasSt(e, 'weaken') ? 0.7 : 1) * defMul(e.kind === 'red' ? 'spd' : 'def'); // yellow = physical, red = special
     const to = player.pos.clone().sub(e.g.position); to.y = 0;
     if (to.length() > (e.reach || T.enemyReach) + (e.net ? 1.6 : 0.4) || player.dead) return; // guests get a little slack for lag
     if (player.iframeT > 0) { if (!coopFrozen) popup('DODGED', '#9fd3ff'); return; }
@@ -599,14 +599,14 @@
         const busy = player.skillT > 0 || player.attackT > 0;
         // free movement at all times (slower during a dash skill)
         if (input.lengthSq() > 0 && player.anim !== 'parry' && !(player.skillT > 0 && player.skill.dash)) {
-          player.pos.addScaledVector(input, T.moveSpeed * S.move * dt * (busy ? 0.85 : 1) * (HG && groundY(player.pos.x, player.pos.z) < WATER - 0.1 ? 0.78 : 1)); // wading slows you a little
+          player.pos.addScaledVector(input, T.moveSpeed * S.move * speMul() * dt * (busy ? 0.85 : 1) * (HG && groundY(player.pos.x, player.pos.z) < WATER - 0.1 ? 0.78 : 1)); // wading slows you a little
           if (!busy) player.facing.copy(input);
         }
         if (player.skillT > 0) {
           player.skillT -= dt;
           const sk = player.skill;
           if (sk.dash) player.pos.addScaledVector(player.facing, sk.dash * dt / (player.skillDur || sk.time));
-          if (!player.skillHit && player.skillT < (player.skillDur || sk.time) * 0.5) { player.skillHit = true; castFlash(sk); const n0 = kEnts.length; castMul = fuseMul(sk.id); sk.hit(); const f = S.fused[sk.id]; if (f) f.partner.hit(); castMul = 1; for (let q = n0; q < kEnts.length; q++) kEnts[q].mul = fuseMul(sk.id); }
+          if (!player.skillHit && player.skillT < (player.skillDur || sk.time) * 0.5) { player.skillHit = true; castFlash(sk); const n0 = kEnts.length, cm = fuseMul(sk.id) * moveMul(sk); castMul = cm; sk.hit(); const f = S.fused[sk.id]; if (f) f.partner.hit(); castMul = 1; for (let q = n0; q < kEnts.length; q++) kEnts[q].mul = cm; }
           if (player.skillT <= 0) setAnim('idle');
         } else if (player.attackT > 0) {
           player.attackT -= dt;
@@ -1923,7 +1923,17 @@
   const BASIC_NAMES = { 'Krillion': ['Sea Pebble', 'Flicks a sea pebble at the nearest enemy.'], 'Noctia': ['Star Bolt', 'Jabs her umbrella and fires a star bolt at the nearest enemy.'] };
   const basicMove = n => { const [name, desc] = BASIC_NAMES[n] || ['Basic Combo', 'A 3-hit combo on the nearest enemy.'];
     return { id: 'basic_' + n.replace(/\W/g, ''), key: 'M1', name, desc: desc + ' Auto-casts; hold attack to cast by hand.', max: 8, basic: true, cd: () => 0 }; };
-  const basicMul = () => { const b = SKILLS && SKILLS.skill0; const lv = b ? S.lv[b.id] || 0 : 1; return 1 + 0.04 * Math.max(0, lv - 1); };
+  const basicMul = () => { const b = SKILLS && SKILLS.skill0; const lv = b ? S.lv[b.id] || 0 : 1; return (1 + 0.04 * Math.max(0, lv - 1)) * (b ? moveMul(b) : 1); };
+  // ---------- The 6 stats (PokeBonk style) ----------
+  // 70 is an average stat. Scaling is gentle: +70 points over average = double. Moves use the stat on their tag
+  // (A = Attack, SA = Sp. Atk, both = the average). Defense softens parryable (yellow) hits, Sp. Def dodge-only (red) hits
+  // and boss slams. Speed raises move speed and shortens cooldowns. HP: each point is +2 max HP.
+  const stat = k => S.st && S.st[k] != null ? S.st[k] : 70;
+  const statMul = k => (stat(k) + 70) / 140;
+  const MOVE_STAT = { A: ['atk'], SA: ['spa'], 'A+SA': ['atk', 'spa'], 'A+S': ['atk', 'spe'], SD: ['spd'], S: ['spe'] };
+  function moveMul(sk) { const ks = MOVE_STAT[sk && sk.stat] || ['atk']; return ks.reduce((a, k) => a + statMul(k), 0) / ks.length * (1 + ((S.mvB || {})[sk && sk.id] || 0)); }
+  const defMul = k => 140 / (stat(k) + 70);
+  const speMul = () => (stat('spe') + 210) / 280;
   const skillsOf = n => { const set = SKILL_SETS[n] || (SKILL_SETS[n] = PLACEHOLDER_SKILLS()); if (!set.skill0) set.skill0 = basicMove(n); return set; };
   for (const k of ['Character 1', 'Character 2', 'Character 3']) { delete SKILL_SETS[k]; delete FIGHTER_DEFS[k]; }
   let SKILLS = PLACEHOLDER_SKILLS();
@@ -1937,7 +1947,7 @@
       const want = tapped(k) || (sk.ult && player.ultQueue > 0) || (SETTINGS.auto[k] && tgt && tgt.d <= reach);
       if (!want) continue;
       if (tgtDir) player.facing.copy(tgtDir); // skills auto-face the target
-      player.skill = sk; player.skillDur = player.skillT = sk.timeFn ? sk.timeFn() : sk.time; player.skillHit = false; if (sk.ult) { player.ult = 0; player.ultQueue = 0; ultCutIn(sk); } else skillCd[k] = sk.cd(lv);
+      player.skill = sk; player.skillDur = player.skillT = sk.timeFn ? sk.timeFn() : sk.time; player.skillHit = false; if (sk.ult) { player.ult = 0; player.ultQueue = 0; ultCutIn(sk); } else skillCd[k] = sk.cd(lv) / speMul();
       const an = sk.anim ? sk.anim() : null; setAnim(an && tex[an] && ANIM[an] ? an : tex[k] ? k : (k === 'skill4' ? 'parry' : 'skill2')); if (sk.start) sk.start(); return true; // moves 3-4 reuse existing animations until their own art arrives
     }
     return false;
@@ -2076,32 +2086,102 @@
         descUp: 'More damage, shorter cooldown' + (sk.aoe ? ', bigger area' : '') });
     }
   }
+  // ---------- Level-up cards (PokeBonk style) ----------
+  // Cards: new moves, move upgrades and Tonics (stat boosts). Each card rolls a rarity (Luck raises the odds); higher rarity
+  // = bigger boost. Refresh rerolls the cards, Skip passes, Banish removes a card from this run's pool for good.
+  const RARITY = [['Common', '#b8b8b8', 1], ['Uncommon', '#2ecc71', 1.5], ['Rare', '#3a8ee6', 2], ['Epic', '#b45cff', 3], ['Legendary', '#f39c12', 4]];
+  const MOVE_BONUS = [0, 0.05, 0.1, 0.18, 0.3]; // extra damage for that move, by rarity
+  const TONICS = [
+    { id: 't_hp', st: 'hp', name: 'Vital Tonic', what: 'HP', base: 5 },
+    { id: 't_atk', st: 'atk', name: 'Power Tonic', what: 'Attack', base: 5, note: 'physical move damage' },
+    { id: 't_def', st: 'def', name: 'Guard Tonic', what: 'Defense', base: 5, note: 'less damage from parryable hits' },
+    { id: 't_spa', st: 'spa', name: 'Mystic Tonic', what: 'Sp. Atk', base: 5, note: 'special move damage' },
+    { id: 't_spd', st: 'spd', name: 'Spirit Tonic', what: 'Sp. Def', base: 5, note: 'less damage from dodge-only hits' },
+    { id: 't_spe', st: 'spe', name: 'Swift Tonic', what: 'Speed', base: 5, note: 'move speed and cooldowns' },
+    { id: 't_luck', st: 'luck', name: 'Fortune Tonic', what: 'Luck', base: 4, note: 'better card and item rarity' },
+  ].map(t => Object.assign(t, { tonic: true, max: 10 }));
+  const STAT_SHORT = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+  function startStats(n) {
+    S.st = Object.assign({}, statsOf(n)); S.mvB = {}; S.ban = []; S.rr = 3; S.sk = 2; S.bn = 2;
+    player.maxHp = player.hp = Math.round(T.playerHp * (S.st.hp + 70) / 140);
+  }
+  function rollRarity() {
+    const L = Math.max(0, S.luck || 0), w = [0, 25 * (1 + L / 60), 10 * (1 + L / 40), 4 * (1 + L / 30), 1 * (1 + L / 25)];
+    let r = Math.random() * 100; for (let i = 4; i >= 1; i--) { if (r < w[i]) return i; r -= w[i]; } return 0;
+  }
+  const tonicPts = (t, r) => Math.round(t.base * RARITY[r][2]);
+  function cardText(u, r) {
+    if (u.tonic) {
+      const p = tonicPts(u, r);
+      return '+' + p + ' ' + u.what + (u.st === 'hp' ? ' (+' + p * 2 + ' max HP)' : '') + (u.note ? '<span class="sub">' + u.note + '</span>' : '') + (r >= 3 ? '<br><b>+ ' + Math.round(p / 2) + ' to a random other stat</b>' : '');
+    }
+    const lv = S.lv[u.id] || 0;
+    if (!lv) return u.desc;
+    const to = Math.min(u.max || 5, lv + (r === 4 ? 2 : 1));
+    return (u.descUp || 'Stronger') + '<span class="sub">Level ' + lv + ' &rarr; ' + to + (MOVE_BONUS[r] ? ', +' + Math.round(MOVE_BONUS[r] * 100) + '% damage for this move' : '') + '</span>';
+  }
+  function applyCard(u, r) {
+    if (u.tonic) {
+      const p = tonicPts(u, r);
+      const add = (k, n) => { if (k === 'luck') S.luck = (S.luck || 0) + n; else { S.st[k] = stat(k) + n; if (k === 'hp') { player.maxHp += n * 2; player.hp += n * 2; } } };
+      add(u.st, p);
+      if (r >= 3) { const others = Object.keys(STAT_SHORT).filter(k => k !== u.st); const k2 = others[Math.floor(Math.random() * others.length)]; add(k2, Math.round(p / 2)); popup('+' + Math.round(p / 2) + ' ' + STAT_SHORT[k2] + ' bonus!', RARITY[r][1]); }
+      S.lv[u.id] = (S.lv[u.id] || 0) + 1; return;
+    }
+    const lv = S.lv[u.id] || 0;
+    S.lv[u.id] = lv ? Math.min(u.max || 5, lv + (r === 4 ? 2 : 1)) : 1;
+    if (lv && MOVE_BONUS[r]) { S.mvB = S.mvB || {}; S.mvB[u.id] = (S.mvB[u.id] || 0) + MOVE_BONUS[r]; }
+    if (u.apply) u.apply();
+  }
+  function cardPool() {
+    const ban = S.ban || [];
+    const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0 && !S.absorbed[u.id]).length;
+    const moves = UPGRADES.filter(u => u.fighter && !ban.includes(u.id) && (S.lv[u.id] || 0) < (u.max || 5) && !S.absorbed[u.id] && !(u.move && !S.lv[u.id] && learned >= S.moveSlots));
+    const tonics = TONICS.filter(t => !ban.includes(t.id) && (S.lv[t.id] || 0) < t.max);
+    return { learned, moves, tonics };
+  }
+  function drawCards(keep) {
+    const { learned, moves, tonics } = cardPool();
+    const out = keep ? keep.slice() : [];
+    const used = new Set(out.map(c => c.u.id));
+    const newMoves = moves.filter(u => u.move && !S.lv[u.id] && !used.has(u.id));
+    if (!keep && newMoves.length && learned < S.moveSlots) { const u = newMoves[Math.floor(Math.random() * newMoves.length)]; out.push({ u, r: 0 }); used.add(u.id); } // a new move while a slot is free
+    const bag = moves.flatMap(u => [u, u]).concat(tonics).filter(u => !used.has(u.id)); // move cards show up about twice as often as each Tonic
+    while (out.length < 3 && bag.length) { const u = bag.splice(Math.floor(Math.random() * bag.length), 1)[0]; if (used.has(u.id)) continue; used.add(u.id); out.push({ u, r: u.move && !S.lv[u.id] ? 0 : rollRarity() }); }
+    return out;
+  }
   function showLevelUp(title) {
     $('lutitle').textContent = title || 'LEVEL UP';
     paused = true; document.exitPointerLock();
-    const pool = [];
-    const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0 && !S.absorbed[u.id]).length;
-    const cands = UPGRADES.filter(u => (S.lv[u.id] || 0) < (u.max || 5) && !(u.move && !S.lv[u.id] && learned >= S.moveSlots)) /* new moves only while a move slot is free */ .flatMap(u => u.fighter ? [u, u] : [u]); // Character skills show up twice as often
-    const newMoves = cands.filter(u => u.move && !S.lv[u.id]);
-    if (newMoves.length && learned < S.moveSlots) pool.push(newMoves[Math.floor(Math.random() * newMoves.length)]); // while a slot is free, one card is always a new move
-    while (pool.length < 3 && cands.length) { const u = cands.splice(Math.floor(Math.random() * cands.length), 1)[0]; if (!pool.includes(u)) pool.push(u); }
-    const box = $('cards'); box.innerHTML = '';
-    pool.forEach((u, i) => {
-      const lv = (S.lv[u.id] || 0) + 1;
-      const c = document.createElement('div'); c.className = 'card' + (u.fighter ? ' fighter' : '');
-      const cico = typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[u.id.replace(/^fuse_/, '')] ? '<img class="ci" src="' + SKILL_ICONS[u.id.replace(/^fuse_/, '')] + '">' : '';
-      c.innerHTML = '<small>' + (i + 1) + '</small>' + cico + '<h3>' + u.name + '</h3><p>' + (lv > 1 && u.descUp ? u.descUp : u.desc) + '</p><em>Level ' + lv + ' / ' + (u.max || 5) + '</em>';
-      c.onclick = () => pick(u);
-      box.appendChild(c);
-    });
-    $('levelup').style.display = 'flex';
-    const onKey = e => { const n = +e.key; if (n >= 1 && n <= pool.length) pick(pool[n - 1]); };
+    let hand = drawCards(), banishing = false;
+    const render = () => {
+      $('lustats').innerHTML = Object.keys(STAT_SHORT).map(k => '<span>' + STAT_SHORT[k] + ' <b>' + stat(k) + '</b></span>').join('') + '<span>Luck <b>' + (S.luck || 0) + '</b></span>';
+      const box = $('cards'); box.innerHTML = ''; box.classList.toggle('banishing', banishing);
+      hand.forEach(({ u, r }, i) => {
+        const isNew = !u.tonic && !S.lv[u.id], rar = RARITY[r];
+        const c = document.createElement('div'); c.className = 'card' + (u.fighter ? ' fighter' : '') + (u.tonic ? ' tonic' : '');
+        c.style.setProperty('--rc', isNew ? '#ffd23f' : rar[1]);
+        const icoId = u.id.replace(/^fuse_/, '');
+        const cico = u.tonic ? '<div class="ci ti" style="--sc:' + rar[1] + '">' + (STAT_SHORT[u.st] || 'LCK') + '</div>' : typeof SKILL_ICONS !== 'undefined' && SKILL_ICONS[icoId] ? '<img class="ci" src="' + SKILL_ICONS[icoId] + '">' : '';
+        c.innerHTML = '<small>' + (i + 1) + '</small><i class="rar">' + (isNew ? 'NEW MOVE' : rar[0]) + '</i>' + cico + '<h3>' + u.name + '</h3><p>' + cardText(u, r) + '</p><em>' + (u.tonic ? 'Tonic · ' + (S.lv[u.id] || 0) + ' / ' + u.max + ' taken' : 'Level ' + (S.lv[u.id] || 0) + ' / ' + (u.max || 5)) + '</em>';
+        c.onclick = () => banishing ? banish(i) : pick(i);
+        box.appendChild(c);
+      });
+      $('lu-rr').innerHTML = 'Refresh <b>' + (S.rr || 0) + '</b>'; $('lu-sk').innerHTML = 'Skip <b>' + (S.sk || 0) + '</b>'; $('lu-bn').innerHTML = (banishing ? 'Cancel banish' : 'Banish') + ' <b>' + (S.bn || 0) + '</b>';
+      $('lu-rr').disabled = !(S.rr > 0); $('lu-sk').disabled = !(S.sk > 0); $('lu-bn').disabled = !(S.bn > 0) && !banishing;
+      $('luhint').textContent = banishing ? 'Click the card to banish: it won\'t show up again this run' : 'Click a card or press 1, 2 or 3';
+    };
+    const close = () => { removeEventListener('keydown', onKey); $('levelup').style.display = 'none'; paused = false; clock.getDelta(); down.clear(); };
+    function pick(i) { const c = hand[i]; if (!c) return; applyCard(c.u, c.r); if (c.r >= 2) popup(RARITY[c.r][0].toUpperCase() + '!', RARITY[c.r][1]); close(); }
+    function banish(i) { const c = hand[i]; if (!c || !(S.bn > 0)) return; S.bn--; S.ban = S.ban || []; S.ban.push(c.u.id); banishing = false;
+      hand.splice(i, 1); hand = drawCards(hand); if (!hand.length) return close(); render(); }
+    $('lu-rr').onclick = () => { if (!(S.rr > 0)) return; S.rr--; banishing = false; hand = drawCards(); render(); };
+    $('lu-sk').onclick = () => { if (!(S.sk > 0)) return; S.sk--; close(); };
+    $('lu-bn').onclick = () => { if (!banishing && !(S.bn > 0)) return; banishing = !banishing; render(); };
+    const onKey = e => { const n = +e.key; if (n >= 1 && n <= hand.length) banishing ? banish(n - 1) : pick(n - 1); };
     addEventListener('keydown', onKey);
-    function pick(u) {
-      removeEventListener('keydown', onKey);
-      S.lv[u.id] = (S.lv[u.id] || 0) + 1; if (u.apply) u.apply();
-      $('levelup').style.display = 'none'; paused = false; clock.getDelta(); down.clear();
-    }
+    render(); $('levelup').style.display = 'flex';
+    if (!hand.length) close();
   }
 
   function startAttack(i) {
@@ -2198,7 +2278,7 @@
   document.querySelectorAll('.modebtn').forEach(b => b.onclick = () => {
     if (!chosen) return;
     if (!save.unlocked.includes(chosen) && !isPlaceholder(chosen)) { save.unlocked.push(chosen); writeSave(); }
-    loadCharacter(chosen); addSkillCards(); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); mode = b.dataset.mode; if (mode !== 'tower') placeEvents();
+    loadCharacter(chosen); addSkillCards(); startStats(chosen); if (SKILLS.skill0) S.lv[SKILLS.skill0.id] = 1; /* start with your basic move, like PokeBonk */ if (SKILLS.skill3) S.lv[SKILLS.skill3.id] = 1; /* the ult is ready to charge from the start */ refreshQuest(); zone = 0; applyZone(); mode = b.dataset.mode; if (mode !== 'tower') placeEvents();
     if (mode === 'normal') placeAltar(); if (mode === 'tower') startTower(); if (mode === 'expedition') startExpedition(); setupHud(); inGame = true; $('menu').style.display = 'none'; $('home').style.display = 'none'; document.body.classList.remove('onmenu'); paused = false; clock.getDelta();
   });
 
@@ -2717,7 +2797,7 @@
     paused = true;
     const f = $('fade'); f.style.opacity = 1;
     setTimeout(() => {
-      clearZoneObjects(); clearKrill(); zone++; applyZone(); if (player.downed) coopRevive(0.5); if (!inShrine()) { placeEvents(); placeAltar(); } setupHud();
+      clearZoneObjects(); clearKrill(); zone++; S.rr = (S.rr || 0) + 1; applyZone(); if (player.downed) coopRevive(0.5); if (!inShrine()) { placeEvents(); placeAltar(); } setupHud();
       supports.forEach((s, i) => s.g.position.set(player.pos.x + i * 1.5 - 0.75, 0, player.pos.z + 2));
       popup(inShrine() ? 'THE SHRINE: ' + MAP.zones[zone].name.toUpperCase() : 'ZONE ' + (zone + 1) + ': ' + MAP.zones[zone].name.toUpperCase(), '#f5d76e');
       f.style.opacity = 0; paused = false; clock.getDelta(); down.clear();
@@ -3019,14 +3099,15 @@
     for (const k of MOVE_KEYS) { const sk = SKILLS[k]; if (sk) rows.push([k === 'skill0' ? 'basic' : k, sk.key + ' · ' + sk.name, sk.desc, S.lv[sk.id] || 0, sk.max]); }
     $('pa-skills').innerHTML = rows.map(r => '<div class="pr"><span><b>' + r[1] + '</b> <i class="sl ' + (SETTINGS.auto[r[0]] ? 'au' : 'mn') + '">' + (SETTINGS.auto[r[0]] ? 'Auto' : 'Manual') + '</i><small>' + r[2] + '</small></span><span>' + (r[4] ? (r[3] ? 'Lv ' + r[3] + '/' + r[4] : 'Locked') : '') + '</span></div>').join('');
     // Upgrades
-    const ups = UPGRADES.filter(u => !u.fighter && S.lv[u.id]);
+    const ups = TONICS.filter(u => S.lv[u.id]);
     const its = Object.keys(held_);
-    $('pa-upc').textContent = ups.length + ' upgrades · ' + its.length + ' items';
-    $('pa-ups').innerHTML = ups.length ? ups.map(u => '<div class="pu cut"><b>' + u.name + '</b><small>Lv ' + S.lv[u.id] + '/' + (u.max || 5) + ' · ' + u.desc + '</small></div>').join('') : '<small>No upgrades yet. Level up to pick some.</small>';
+    $('pa-upc').textContent = ups.length + ' Tonics · ' + its.length + ' items';
+    $('pa-ups').innerHTML = ups.length ? ups.map(u => '<div class="pu cut"><b>' + u.name + '</b><small>Taken ' + S.lv[u.id] + '/' + u.max + ' · ' + u.what + '</small></div>').join('') : '<small>No upgrades yet. Level up to pick some.</small>';
     if (its.length) $('pa-ups').innerHTML = '<div class="pitems">' + its.map(id => itemTile(itemById(id), held_[id])).join('') + '</div>' + $('pa-ups').innerHTML;
     // Stats
     const g = (b, v, t) => '<div class="pr"><span>' + t + '</span><span' + (v > b ? ' class="up"' : '') + '>' + (typeof v === 'number' && b <= 2 ? pct(v) : v) + '</span></div>';
-    $('pa-stats').innerHTML = '<small class="ph">Attack</small>' + g(1, S.dmg, 'Damage') + g(1, S.atkSpd, 'Attack speed') + g(1, 1 + player.sanity / 100, 'Sanity bonus')
+    $('pa-stats').innerHTML = '<small class="ph">Stats</small>' + STAT_NAMES.map(([k, l]) => g(statsOf(fighter)[k], stat(k), l)).join('') + g(0, S.luck || 0, 'Luck')
+      + '<small class="ph">Attack</small>' + g(1, S.dmg, 'Damage') + g(1, S.atkSpd, 'Attack speed') + g(1, 1 + player.sanity / 100, 'Sanity bonus')
       + '<small class="ph">Defense</small>' + g(DEF.hp, player.maxHp, 'Max HP') + g(1, S.move, 'Move speed') + g(1, S.pickup, 'Pickup range');
     $('pause').style.display = 'flex'; $('settings').style.display = 'none';
   }
