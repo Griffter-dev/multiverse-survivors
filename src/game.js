@@ -2161,6 +2161,7 @@
   function startStats(n) {
     S.st = Object.assign({}, statsOf(n)); S.mvB = {}; S.ban = []; S.rr = 3; S.sk = 2; S.bn = 2;
     player.maxHp = player.hp = Math.round(T.playerHp * (S.st.hp + 70) / 140);
+    const ult = SKILLS && SKILLS.skill3; if (ult && !S.lv[ult.id]) S.lv[ult.id] = 1; // the ultimate is unlocked from the start
   }
   function rollRarity() {
     const L = Math.max(0, S.luck || 0), w = [0, 25 * (1 + L / 60), 10 * (1 + L / 40), 4 * (1 + L / 30), 1 * (1 + L / 25)];
@@ -2193,7 +2194,8 @@
   function cardPool() {
     const ban = S.ban || [];
     const learned = UPGRADES.filter(u => u.move && S.lv[u.id] > 0 && !S.absorbed[u.id]).length;
-    const moves = UPGRADES.filter(u => u.fighter && !ban.includes(u.id) && (S.lv[u.id] || 0) < (u.max || 5) && !S.absorbed[u.id] && !(u.move && !S.lv[u.id] && learned >= S.moveSlots));
+    const ultId = SKILLS && SKILLS.skill3 && SKILLS.skill3.id; // ultimates never show up as cards: they only grow through their stat (Tonics)
+    const moves = UPGRADES.filter(u => u.fighter && u.id !== ultId && u.id !== 'fuse_' + ultId && !ban.includes(u.id) && (S.lv[u.id] || 0) < (u.max || 5) && !S.absorbed[u.id] && !(u.move && !S.lv[u.id] && learned >= S.moveSlots));
     const tonics = TONICS.filter(t => !ban.includes(t.id) && (S.lv[t.id] || 0) < t.max);
     return { learned, moves, tonics };
   }
