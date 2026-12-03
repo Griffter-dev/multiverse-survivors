@@ -187,7 +187,13 @@
   const BANIM = { idle: { n: 4, fps: 5, loop: true }, walk: { n: 6, fps: 7, loop: true }, windup: { n: 4, fps: 4, loop: false },
     strike: { n: 4, fps: 11, loop: false }, slamwind: { n: 4, fps: 4, loop: false }, slam: { n: 5, fps: 10, loop: false },
     hit: { n: 2, fps: 10, loop: false }, stagger: { n: 3, fps: 4, loop: true }, phase: { n: 5, fps: 4.5, loop: false }, death: { n: 5, fps: 5, loop: false } };
-  const btex = {};
+  const btex = {}, mapBtex = {};
+  // each map's own shrine boss art when it exists (BOSS_ART), else the shared boss sprites
+  function bossTex() {
+    const id = MAP && MAP.id, art = typeof BOSS_ART !== 'undefined' && BOSS_ART[id]; if (!art) return btex;
+    if (!mapBtex[id]) { mapBtex[id] = {}; for (const k of Object.keys(BANIM)) { const t = loader.load(art[k]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; mapBtex[id][k] = t; } }
+    return mapBtex[id];
+  }
   for (const k of Object.keys(BANIM)) {
     const t = loader.load(BOSS_SPRITES[k]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; btex[k] = t;
   }
@@ -268,7 +274,7 @@
     const g = new THREE.Group();
     // Billboard sprite; tint() stands in for the old emissive glow (tells, flashes, stagger).
     const pm = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
-    const A = opts.boss ? BANIM : EANIM, srcT = opts.boss ? btex : etex;
+    const A = opts.boss ? BANIM : EANIM, srcT = opts.boss ? bossTex() : etex;
     const [cw, ch, px] = opts.boss ? [448, 352, BEPX] : [256, 128, EPX];
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(cw * px, ch * px), pm); plane.position.y = ch * px / 2;
     const texs = {};
