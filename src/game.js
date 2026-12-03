@@ -29,6 +29,7 @@
     hit: { n: 2, fps: 8, loop: false }, death: { n: 4, fps: 5, loop: false },
     skill1: { n: 5, fps: 12, loop: false, scale: 0.95 }, skill2: { n: 5, fps: 12, loop: false, scale: 0.95 }, skill3: { n: 6, fps: 11, loop: false, scale: 0.95 },
     skill4: { n: 4, fps: 8, loop: true }, skill5: { n: 3, fps: 10, loop: false }, stun: { n: 2, fps: 4, loop: true },
+    u_attack1: { n: 4, fps: 12, loop: false }, u_attack3: { n: 4, fps: 10, loop: false },
   };
 
   // ---------- Renderer, scene, camera ----------
@@ -537,7 +538,8 @@
       player.slideCd -= dt;
       if (tapped('jump') && player.y <= 0.01) { player.vy = 9; }
       if (player.y > 0.001 || player.vy > 0) {
-        const glide = held('jump') && player.vy < 0;
+        if (player.nocGlide > 0) player.nocGlide -= dt;
+        const glide = (held('jump') || player.nocGlide > 0) && player.vy < 0;
         player.vy -= (glide ? 6 : 26) * dt; if (glide) player.vy = Math.max(player.vy, -2.2);
         player.y = Math.max(0, player.y + player.vy * dt); if (player.y === 0) player.vy = 0;
       }
@@ -768,6 +770,7 @@
     if (player.cleverT > 0) { player.cleverT -= dt; if (player.cleverT <= 0) { player.stunT = player.cleverDur * 0.33; popup('Stunned...', '#bbb'); } }
     if (player.stunT > 0) player.stunT -= dt;
     for (const e of enemies) if (e.summoner && !e.dead) { e.sumT = (e.sumT || 4) - dt; if (e.sumT <= 0) { e.sumT = 4; for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28; if (!blockedAt(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2)) spawnEnemy(e.g.position.x + Math.cos(a) * 2, e.g.position.z + Math.sin(a) * 2); } } }
+    nocTick(dt);
     if (S.regen > 0 && !player.dead) player.hp = Math.min(player.maxHp, player.hp + S.regen * dt);
     zoneTime += dt;
     if (mode === 'tower') updateTower();
@@ -1554,6 +1557,67 @@
       radius: () => 5 + 0.7 * L('ph_ult'),
       hit: () => { const r = SKILLS.skill3.radius(); aoeRing(player.pos, r, parseInt(metaOf(fighter).color.slice(1), 16)); spawnFx('burst', player.pos.x, player.pos.z, r * 1.2, player.flip, 0.8); hitArea(r, -1, 45 + 22 * L('ph_ult'), null, { stagger: 1.2 }); shake(0.6, 0.35); freeze(0.1); } },
   });
+
+  // ---------- Noctia's kit (original character) ----------
+  // Chuunibyo: many moves have a second version while My Eye! is active. Imagination: every 5 minutes, a 1-25% chance
+  // that move 1, 2 or 3 comes off cooldown (50/50 that its next cast uses the second version).
+  const noc = { eyeT: 0, forced: {}, poseT: 0, imagT: 300, saved: null };
+  const nocVar = k => noc.eyeT > 0 || !!noc.forced[k];
+  const nocBoost = () => noc.eyeT > 0 ? 1.3 : 1; // My Eye!: more damage and area
+  const nocCol = 0x6c4bd8;
+  function nocTick(dt) {
+    if (fighter !== 'Noctia' || !inGame) return;
+    if (noc.eyeT > 0) { noc.eyeT -= dt; if (noc.eyeT <= 0) { S.move /= 1.15; popup('My Eye! fades', '#b49cff'); } }
+    if (noc.poseT > 0) { noc.poseT -= dt; if (noc.poseT <= 0 && noc.saved) { [S.dmg, S.move, S.atkSpd, S.crit] = noc.saved; noc.saved = null; popup('Pose wears off', '#b49cff'); } }
+    noc.imagT -= dt;
+    if (noc.imagT <= 0) {
+      noc.imagT = 300;
+      const chance = (1 + Math.random() * 24) / 100;
+      if (Math.random() < chance) {
+        const keys = ['skill1', 'skill2', 'skill4'].filter(k => SKILLS[k] && S.lv[SKILLS[k].id] > 0);
+        if (keys.length) { const k = keys[Math.floor(Math.random() * keys.length)]; skillCd[k] = 0; if (Math.random() < 0.5) noc.forced[k] = true;
+          popup('IMAGINATION! ' + SKILLS[k].name + (noc.forced[k] ? ' (second version ready)' : ' ready'), '#ffd23f'); }
+      }
+    }
+  }
+  const useForced = k => { const v = nocVar(k); delete noc.forced[k]; return v; };
+  function knockAround(r, power, center) { const c = center || player.pos; for (const e of enemies) { if (e.dead) continue; const k = e.g.position.clone().sub(c); k.y = 0; const d = k.length(); if (d < r) e.g.position.addScaledVector(k.normalize(), e.boss ? power * 0.2 : power); } }
+  SKILL_SETS['Noctia'] = {
+    passive: { id: 'chuunibyo', name: 'Chuunibyo + Imagination', desc: 'Chuunibyo: lots of her moves have a second version while My Eye! is active. Imagination: every 5 minutes, a 1-25% chance that move 1, 2 or 3 comes off cooldown, with a 50/50 chance its next cast uses its second version.' },
+    skill1: { id: 'umbrellaescape', name: 'Umbrella Escape', key: 'Q', stat: 'A', max: 8, desc: 'Jump high and glide down on your umbrella, dealing area damage where you land. With My Eye!: Fully Spring Loaded Umbrella Slam, a huge area slam.',
+      cd: lv => Math.max(4, 9 - lv * 0.5), time: 0.35, radius: () => 6, anim: () => nocVar('skill1') ? 'u_attack3' : 'dodge',
+      hit: () => { const lv = L('umbrellaescape');
+        if (useForced('skill1')) { const r = 6.5 * nocBoost(); aoeRing(player.pos, r, nocCol); spawnFx('burst', player.pos.x, player.pos.z, r * 1.3, player.flip, 0.8); hitArea(r, -1, (40 + 14 * lv) * nocBoost(), null, { knock: 2 }); shake(0.45, 0.4); floatNum(player.pos, 'Fully Spring Loaded Umbrella Slam!', '#c9a7ff'); return; }
+        player.vy = 11; player.nocGlide = 1.4; let t = 0;
+        kEnts.push({ update(dt) { t += dt; if (t < 0.25 || player.y > 0.02) return t < 4; const r = 3.6 * nocBoost(); aoeRing(player.pos, r, nocCol); spawnFx('burst', player.pos.x, player.pos.z, r * 1.1, player.flip, 0.6); hitArea(r, -1, (22 + 8 * lv) * nocBoost()); player.nocGlide = 0; return false; }, dispose() {} }); } },
+    skill2: { id: 'nocspin', name: 'Spin', key: 'E', stat: 'A', max: 8, aoe: true, desc: 'Do a little spin and trip: small area damage that knocks back and paralyzes enemies. With My Eye!: Pose, spin and pose (successfully this time) for +25% to all stats for 15s, knockback only.',
+      cd: lv => Math.max(5, 11 - lv * 0.6), time: 0.45, radius: () => 3.2, anim: () => nocVar('skill2') ? 'skill2' : 'dodge',
+      hit: () => { const lv = L('nocspin');
+        if (useForced('skill2')) { knockAround(3.5 * nocBoost(), 3); aoeRing(player.pos, 3.5, 0xffd23f);
+          if (!noc.saved) { noc.saved = [S.dmg, S.move, S.atkSpd, S.crit]; S.dmg *= 1.25; S.move *= 1.25; S.atkSpd *= 1.25; S.crit *= 1.25; }
+          noc.poseT = 15; floatNum(player.pos, 'POSE! +25% stats', '#ffd23f'); return; }
+        const r = 3 * nocBoost(); aoeRing(player.pos, r, nocCol);
+        for (const e of enemies) if (!e.dead && Math.hypot(e.g.position.x - player.pos.x, e.g.position.z - player.pos.z) < r) applyStatus(e, 'stun', 1.2);
+        hitArea(r, -1, (10 + 4 * lv) * nocBoost(), null, { knock: 3 });
+        player.stunT = Math.max(player.stunT, 0.35); floatNum(player.pos, '*trips*', '#cfc8ff'); } },
+    skill4: { id: 'barrage', name: 'Umbrella Barrage', key: 'X', stat: 'A', max: 8, desc: 'Poke your umbrella around fast: high damage in the direction you face, medium range. With My Eye!: Fully Spring Loaded Umbrella Charge, one much stronger strike with high knockback.',
+      cd: lv => Math.max(2.5, 6 - lv * 0.35), time: 0.5, radius: () => 4.5, anim: () => nocVar('skill4') ? 'u_attack1' : 'attack2',
+      hit: () => { const lv = L('barrage');
+        if (useForced('skill4')) { hitArea(5 * nocBoost(), 0.55, (55 + 18 * lv) * nocBoost(), null, { knock: 6 }); spawnFx('burst', player.pos.x + player.facing.x * 3, player.pos.z + player.facing.z * 3, 3.5, player.flip, 1); shake(0.35, 0.3); floatNum(player.pos, 'Fully Spring Loaded Umbrella Charge!', '#c9a7ff'); return; }
+        let n = 0, t = 0; kEnts.push({ update(dt) { t -= dt; if (t > 0) return true; t = 0.08; n++; hitArea(4.5 * nocBoost(), 0.6, (7 + 3 * lv) * nocBoost()); return n < 6; }, dispose() {} }); } },
+    skill5: { id: 'myeye', name: 'My Eye!', key: 'V', stat: 'SA', max: 8, desc: 'Unleash her sealed power for 15s: all moves get more damage, speed and area, and switch to their second versions.',
+      cd: lv => Math.max(30, 45 - lv * 1.5), time: 0.5, radius: () => 99, anim: () => 'skill1',
+      hit: () => { if (noc.eyeT <= 0) S.move *= 1.15; noc.eyeT = 15; aoeRing(player.pos, 5, 0xffd23f); spawnFx('burst', player.pos.x, player.pos.z, 5, player.flip, 1.2); shake(0.3, 0.4);
+        for (const k of ['skill1', 'skill2', 'skill4']) skillCd[k] = Math.min(skillCd[k] || 0, 0.5); popup('MY EYE! Her power is unsealed', '#ffd23f'); } },
+    skill3: { id: 'banished', name: 'Banished Beyond the Stars!', key: 'R', stat: 'A+SA', max: 5, ult: true, aoe: true, desc: 'ULTIMATE: a giant burst with high damage. With My Eye!: Shadow Sovereign, her giant shadow-self unleashes a huge flame attack: more damage, smaller range, and it Burns.',
+      cd: () => 1, time: 0.6, radius: () => 9, anim: () => 'skill3',
+      hit: () => { const lv = L('banished');
+        if (nocVar('skill3')) { const r = 6; aoeRing(player.pos, r, 0x9b4dff); spawnFx('burst', player.pos.x, player.pos.z, r * 1.6, player.flip, 1.5);
+          const sh = fxPlane('n_after', 7); if (sh) { sh.position.set(player.pos.x - player.facing.x * 2, player.pos.y + 3.5, player.pos.z - player.facing.z * 2); let a = 1.2; kEnts.push({ update(dt) { a -= dt; sh.rotation.y = camYaw; sh.material.opacity = Math.min(1, a); return a > 0; }, dispose() { scene.remove(sh); } }); }
+          hitArea(r, -1, 110 + 25 * lv); for (const e of enemies) if (!e.dead && Math.hypot(e.g.position.x - player.pos.x, e.g.position.z - player.pos.z) < r) applyStatus(e, 'burn', 5, 6 + 2 * lv);
+          floatNum(player.pos, 'SHADOW SOVEREIGN!', '#9b4dff'); shake(0.6, 0.7); return; }
+        const r = 9; aoeRing(player.pos, r, 0xffd23f); spawnFx('burst', player.pos.x, player.pos.z, r * 1.4, player.flip, 1.2); hitArea(r, -1, 70 + 20 * lv); shake(0.5, 0.6); } },
+  };
   // Like PokeBonk there is no separate basic attack: every character starts with a basic MOVE that auto-casts,
   // takes a move slot, and levels up to 8 from level-up cards (+4% damage and slightly faster per level).
   const BASIC_NAMES = { 'Krillion': ['Sea Pebble', 'Flicks a sea pebble at the nearest enemy.'], 'Noctia': ['Star Bolt', 'Jabs her umbrella and fires a star bolt at the nearest enemy.'] };
@@ -1574,7 +1638,7 @@
       if (!want) continue;
       if (tgtDir) player.facing.copy(tgtDir); // skills auto-face the target
       player.skill = sk; player.skillT = sk.time; player.skillHit = false; if (sk.ult) { player.ult = 0; player.ultQueue = 0; ultCutIn(sk); } else skillCd[k] = sk.cd(lv);
-      setAnim(tex[k] ? k : (k === 'skill4' ? 'parry' : 'skill2')); if (sk.start) sk.start(); return true; // moves 3-4 reuse existing animations until their own art arrives
+      const an = sk.anim ? sk.anim() : null; setAnim(an && tex[an] && ANIM[an] ? an : tex[k] ? k : (k === 'skill4' ? 'parry' : 'skill2')); if (sk.start) sk.start(); return true; // moves 3-4 reuse existing animations until their own art arrives
     }
     return false;
   }
